@@ -1,0 +1,171 @@
+<ui-page-header
+  eyebrow="Operations"
+  title="Leases"
+  subtitle="Agreements that tie a tenant to a unit for a fixed term. Creating a lease occupies the unit and opens the payment schedule."
+>
+  <button
+    ui-button
+    variant="secondary"
+    type="button"
+    (click)="load()"
+    [disabled]="loading()"
+    aria-label="Refresh leases"
+  >
+    <lucide-icon icon-left [name]="iconReload" size="16" />
+    Refresh
+  </button>
+  @if (canManageLeases()) {
+    <button ui-button variant="primary" type="button" (click)="openCreate()">
+      <lucide-icon icon-left [name]="iconPlus" size="16" />
+      New lease
+    </button>
+  }
+</ui-page-header>
+
+<ui-toolbar class="toolbar">
+  <ng-container toolbar-left>
+    @if (canPickBranch()) {
+      <select
+        class="select"
+        (change)="onBranchFilterChange($any($event.target).value)"
+        aria-label="Filter by branch"
+      >
+        <option value="all">All branches</option>
+        @for (b of branches(); track b.id) {
+          <option [value]="b.id">{{ b.name }}</option>
+        }
+      </select>
+    }
+
+    <select
+      class="select"
+      [formControl]="statusFilter"
+      (change)="onStatusFilterChange()"
+      aria-label="Filter by status"
+    >
+      <option value="all">All statuses</option>
+      @for (s of statusOptions; track s.value) {
+        <option [value]="s.value">{{ s.label }}</option>
+      }
+    </select>
+  </ng-container>
+  <ng-container toolbar-right>
+    <span class="muted">{{ total() }} result{{ total() === 1 ? '' : 's' }}</span>
+  </ng-container>
+</ui-toolbar>
+
+<ui-card class="table-card" [flush]="true">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Tenant</th>
+          <th>Unit</th>
+          <th>Term</th>
+          <th class="num">Rent / mo</th>
+          <th class="num">Deposit</th>
+          <th>Status</th>
+          @if (canManageLeases()) {
+            <th class="actions-col">Actions</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          @for (n of [1, 2, 3, 4, 5]; track n) {
+            <tr class="skeleton-row">
+              <td><ui-skeleton width="55%" height="14px" /></td>
+              <td><ui-skeleton width="60%" height="14px" /></td>
+              <td><ui-skeleton width="45%" height="14px" /></td>
+              <td><ui-skeleton width="35%" height="14px" /></td>
+              <td><ui-skeleton width="35%" height="14px" /></td>
+              <td><ui-skeleton width="30%" height="14px" /></td>
+              @if (canManageLeases()) {
+                <td><ui-skeleton width="40%" height="14px" /></td>
+              }
+            </tr>
+          }
+        } @else {
+          @for (row of rows(); track row.id) {
+            <tr>
+              <td>
+                <div class="cell-stack">
+                  <span class="primary">{{ tenantLine(row) }}</span>
+                  @if (row.tenant?.phone) {
+                    <span class="sub mono">{{ row.tenant?.phone }}</span>
+                  }
+                </div>
+              </td>
+              <td class="muted">{{ unitLine(row) }}</td>
+              <td>
+                <span class="mono"
+                  >{{ formatDate(row.startDate) }} →
+                  {{ formatDate(row.endDate) }}</span
+                >
+              </td>
+              <td class="num">{{ formatMoney(row.monthlyRent) }}</td>
+              <td class="num">{{ formatMoney(row.deposit) }}</td>
+              <td>
+                <ui-badge [tone]="statusTone(row.status)">
+                  {{ formatStatus(row.status) }}
+                </ui-badge>
+              </td>
+              @if (canManageLeases()) {
+                <td class="actions-col">
+                  @if (row.status === 'ACTIVE') {
+                    <button
+                      ui-button
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      class="danger"
+                      (click)="terminateLease(row)"
+                      aria-label="Terminate lease"
+                    >
+                      <lucide-icon icon-left [name]="iconTerminate" size="14" />
+                      Terminate
+                    </button>
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr class="empty-row">
+              <td [attr.colspan]="canManageLeases() ? 7 : 6">
+                <ui-empty
+                  [icon]="iconLease"
+                  title="No leases yet"
+                  description="Create a lease once you have tenants and vacant units in the same branch."
+                >
+                  @if (canManageLeases()) {
+                    <button
+                      ui-button
+                      variant="primary"
+                      type="button"
+                      (click)="openCreate()"
+                    >
+                      <lucide-icon icon-left [name]="iconPlus" size="16" />
+                      New lease
+                    </button>
+                  }
+                </ui-empty>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</ui-card>
+
+@if (!loading() && total() > 0) {
+  <ui-pagination
+    [page]="pageIndex()"
+    [pageSize]="pageSize()"
+    [total]="total()"
+    [disabled]="loading()"
+    (pageChange)="onPageChange($event)"
+  />
+}

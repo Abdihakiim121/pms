@@ -1,0 +1,110 @@
+<ui-page-header
+  eyebrow="Management"
+  title="Tenant document types"
+  subtitle="Define the catalog of upload categories (passport, ID, lease addendum, etc.). Tenants attach files against these types."
+>
+  <button
+    ui-button
+    variant="secondary"
+    type="button"
+    (click)="load()"
+    [disabled]="loading()"
+    aria-label="Refresh document types"
+  >
+    <lucide-icon icon-left [name]="iconReload" size="16" />
+    Refresh
+  </button>
+  <button ui-button variant="primary" type="button" (click)="openCreate()">
+    <lucide-icon icon-left [name]="iconPlus" size="16" />
+    New type
+  </button>
+</ui-page-header>
+
+<ui-card class="table-card" [flush]="true">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Name</th>
+          <th>Status</th>
+          <th>Sort</th>
+          <th>Description</th>
+          <th class="actions-col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          @for (n of [1, 2, 3, 4, 5]; track n) {
+            <tr class="skeleton-row">
+              <td><ui-skeleton width="40%" height="14px" /></td>
+              <td><ui-skeleton width="55%" height="14px" /></td>
+              <td><ui-skeleton width="30%" height="14px" /></td>
+              <td><ui-skeleton width="20%" height="14px" /></td>
+              <td><ui-skeleton width="70%" height="14px" /></td>
+              <td><ui-skeleton width="50%" height="14px" /></td>
+            </tr>
+          }
+        } @else {
+          @for (r of rows(); track r.id) {
+            <tr>
+              <td><code class="code">{{ r.code }}</code></td>
+              <td class="name">{{ r.name }}</td>
+              <td>
+                @if (r.isActive) {
+                  <ui-badge tone="success">Active</ui-badge>
+                } @else {
+                  <ui-badge tone="neutral">Inactive</ui-badge>
+                }
+              </td>
+              <td class="muted">{{ r.sortOrder }}</td>
+              <td class="desc muted">
+                {{ r.description?.trim() ? r.description : '—' }}
+              </td>
+              <td class="actions-col">
+                <button
+                  ui-button
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  (click)="openEdit(r)"
+                  aria-label="Edit document type"
+                >
+                  <lucide-icon icon-left [name]="iconEdit" size="14" />
+                  Edit
+                </button>
+                <button
+                  ui-button
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  class="danger"
+                  (click)="removeRow(r)"
+                  aria-label="Delete document type"
+                >
+                  <lucide-icon icon-left [name]="iconDelete" size="14" />
+                  Delete
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr class="empty-row">
+              <td colspan="6">
+                <ui-empty
+                  [icon]="iconLayers"
+                  title="No document types"
+                  description="Create types so staff can label tenant uploads consistently."
+                >
+                  <button ui-button variant="primary" type="button" (click)="openCreate()">
+                    <lucide-icon icon-left [name]="iconPlus" size="16" />
+                    New type
+                  </button>
+                </ui-empty>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</ui-card>

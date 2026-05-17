@@ -1,0 +1,160 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import '@angular/cdk/overlay-prebuilt.css';
+
+/* -------------------------------------------------------------------------- */
+/* Design tokens (CSS custom properties)                                       */
+/* Light theme is the default; dark theme overrides via [data-theme="dark"].   */
+/* -------------------------------------------------------------------------- */
+
+:root {
+  color-scheme: light;
+
+  --bg: #f7f8fb;
+  --surface: #ffffff;
+  --surface-alt: #f1f4f9;
+  --surface-elev: #ffffff;
+
+  --line: #e3e7ef;
+  --line-strong: #cbd2df;
+
+  --text: #0f172a;
+  --text-muted: #475569;
+  --text-subtle: #64748b;
+  --text-faint: #94a3b8;
+
+  --brand-50: #eef4ff;
+  --brand-500: #2563eb;
+  --brand-600: #1d4ed8;
+  --brand-700: #1e40af;
+
+  --shadow-1: 0 1px 2px rgb(15 23 42 / 0.06), 0 1px 3px rgb(15 23 42 / 0.08);
+  --shadow-2: 0 4px 10px -4px rgb(15 23 42 / 0.12),
+    0 10px 25px -10px rgb(15 23 42 / 0.18);
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+
+  --sidebar-w: 248px;
+  --sidebar-w-collapsed: 72px;
+  --topbar-h: 60px;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #0b1220;
+  --surface: #111a2c;
+  --surface-alt: #0f1626;
+  --surface-elev: #14203a;
+
+  --line: #1e2a44;
+  --line-strong: #2a3a5c;
+
+  --text: #e8edf7;
+  --text-muted: #aab4c8;
+  --text-subtle: #8b97b1;
+  --text-faint: #5e6c8a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family:
+    'Inter',
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    Ubuntu,
+    sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: var(--brand-500);
+  color: #fff;
+}
+
+/* Accessible focus ring on any interactive */
+:where(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--brand-500);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* Custom thin scrollbar */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--text-faint); background-clip: content-box; border: 2px solid transparent; }
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Tiny utility primitives (reused everywhere)                                 */
+/* -------------------------------------------------------------------------- */
+
+@layer components {
+  .ui-card-surface {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-1);
+  }
+  .ui-divider {
+    height: 1px;
+    width: 100%;
+    background: var(--line);
+  }
+  .ui-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-subtle);
+  }
+  .ui-hint {
+    font-size: 0.78rem;
+    color: var(--text-subtle);
+  }
+}
+
+/* CDK overlay backdrop & panel polish */
+.ui-dialog-backdrop {
+  background: rgb(15 23 42 / 0.55);
+  backdrop-filter: blur(2px);
+}
+.ui-dialog-panel {
+  max-width: calc(100vw - 2rem);
+}

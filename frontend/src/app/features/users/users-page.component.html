@@ -1,0 +1,164 @@
+<ui-page-header
+  eyebrow="Administration · Management"
+  title="Users"
+  subtitle="Invite teammates, assign roles, and control who can access the workspace."
+>
+  <button
+    ui-button
+    variant="secondary"
+    type="button"
+    (click)="load()"
+    [disabled]="loading()"
+    aria-label="Refresh users"
+  >
+    <lucide-icon icon-left [name]="iconReload" size="16" />
+    Refresh
+  </button>
+  @if (canWrite()) {
+    <button ui-button variant="primary" type="button" (click)="openCreate()">
+      <lucide-icon icon-left [name]="iconPlus" size="16" />
+      New user
+    </button>
+  }
+</ui-page-header>
+
+<ui-toolbar class="toolbar">
+  <ng-container toolbar-left>
+    <div class="search">
+      <lucide-icon [name]="iconSearch" size="16" />
+      <input
+        type="search"
+        placeholder="Search name or email"
+        [formControl]="search"
+        (keyup.enter)="load(true)"
+      />
+    </div>
+    <select class="select" [formControl]="statusFilter" (change)="load(true)">
+      <option value="all">All statuses</option>
+      <option value="active">Active</option>
+      <option value="inactive">Inactive</option>
+    </select>
+  </ng-container>
+  <ng-container toolbar-right>
+    <span class="muted">{{ total() }} result{{ total() === 1 ? '' : 's' }}</span>
+  </ng-container>
+</ui-toolbar>
+
+<ui-card class="table-card" [flush]="true">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Branch</th>
+          <th>Status</th>
+          @if (canWrite()) {
+            <th class="actions-col">Actions</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          @for (n of [1, 2, 3, 4, 5]; track n) {
+            <tr class="skeleton-row">
+              <td><ui-skeleton width="60%" height="14px" /></td>
+              <td><ui-skeleton width="70%" height="14px" /></td>
+              <td><ui-skeleton width="40%" height="14px" /></td>
+              <td><ui-skeleton width="30%" height="14px" /></td>
+              <td><ui-skeleton width="50%" height="14px" /></td>
+              @if (canWrite()) {
+                <td><ui-skeleton width="60%" height="14px" /></td>
+              }
+            </tr>
+          }
+        } @else {
+          @for (u of rows(); track u.id) {
+            <tr>
+              <td>
+                <div class="name-cell">
+                  <span class="avatar" aria-hidden="true">
+                    {{ u.fullName.charAt(0) }}
+                  </span>
+                  <div>
+                    <p class="primary">{{ u.fullName }}</p>
+                    <p class="sub">ID {{ u.id }}</p>
+                  </div>
+                </div>
+              </td>
+              <td>{{ u.email }}</td>
+              <td>
+                <ui-badge [tone]="roleTone(u.role)">
+                  {{ formatRole(u.role) }}
+                </ui-badge>
+              </td>
+              <td>{{ u.branchId ?? '—' }}</td>
+              <td>
+                @if (u.isActive !== false) {
+                  <ui-badge tone="success">Active</ui-badge>
+                } @else {
+                  <ui-badge tone="neutral">Inactive</ui-badge>
+                }
+              </td>
+              @if (canWrite()) {
+                <td class="actions-col">
+                  <button
+                    ui-button
+                    variant="ghost"
+                    size="sm"
+                    type="button"
+                    (click)="openEdit(u)"
+                    aria-label="Edit user"
+                  >
+                    <lucide-icon icon-left [name]="iconEdit" size="14" />
+                    Edit
+                  </button>
+                  <button
+                    ui-button
+                    variant="ghost"
+                    size="sm"
+                    type="button"
+                    class="danger"
+                    (click)="deleteUser(u)"
+                    aria-label="Delete user"
+                  >
+                    <lucide-icon icon-left [name]="iconDelete" size="14" />
+                    Delete
+                  </button>
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr class="empty-row">
+              <td [attr.colspan]="canWrite() ? 6 : 5">
+                <ui-empty
+                  [icon]="iconUsers"
+                  title="No users in this scope"
+                  description="Adjust filters or invite a new teammate to get started."
+                >
+                  @if (canWrite()) {
+                    <button ui-button variant="primary" type="button" (click)="openCreate()">
+                      <lucide-icon icon-left [name]="iconPlus" size="16" />
+                      Invite user
+                    </button>
+                  }
+                </ui-empty>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</ui-card>
+
+@if (!loading() && total() > 0) {
+  <ui-pagination
+    [page]="pageIndex()"
+    [pageSize]="pageSize()"
+    [total]="total()"
+    [disabled]="loading()"
+    (pageChange)="onPageChange($event)"
+  />
+}

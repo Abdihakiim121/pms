@@ -1,0 +1,194 @@
+<ui-page-header
+  eyebrow="Administration · Management"
+  title="Roles & permissions"
+  subtitle="Define which actions each role can perform across the workspace."
+>
+  <button
+    ui-button
+    variant="secondary"
+    type="button"
+    (click)="loadRoles()"
+    [disabled]="loadingRoles()"
+  >
+    <lucide-icon icon-left [name]="iconReload" size="16" />
+    Refresh
+  </button>
+  <button ui-button variant="primary" type="button" (click)="openCreate()">
+    <lucide-icon icon-left [name]="iconPlus" size="16" />
+    New role
+  </button>
+</ui-page-header>
+
+<div class="grid">
+  <!-- Roles list -->
+  <ui-card class="role-list" [flush]="true" title="Roles">
+    @if (loadingRoles()) {
+      <div class="loading"><ui-spinner /> Loading roles…</div>
+    } @else if (!roles().length) {
+      <ui-empty
+        [icon]="iconShield"
+        title="No roles yet"
+        description="Create your first custom role to grant a tailored permission set."
+      >
+        <button ui-button variant="primary" type="button" (click)="openCreate()">
+          <lucide-icon icon-left [name]="iconPlus" size="16" />
+          Create role
+        </button>
+      </ui-empty>
+    } @else {
+      <ul role="listbox" aria-label="Roles">
+        @for (r of roles(); track r.id) {
+          <li
+            role="option"
+            [attr.aria-selected]="r.id === selectedRoleId()"
+            [class.active]="r.id === selectedRoleId()"
+            (click)="selectRole(r)"
+            (keyup.enter)="selectRole(r)"
+            tabindex="0"
+          >
+            <div class="role-main">
+              <div class="role-name">
+                <lucide-icon [name]="iconShield" size="14" />
+                <span>{{ r.name }}</span>
+                @if (r.isSystem) {
+                  <ui-badge tone="brand">Built-in</ui-badge>
+                }
+              </div>
+              @if (r.description) {
+                <p class="role-desc">{{ r.description }}</p>
+              }
+            </div>
+            <div class="role-actions" (click)="$event.stopPropagation()">
+              <button
+                ui-button
+                variant="ghost"
+                size="icon"
+                type="button"
+                aria-label="Edit role"
+                (click)="openEdit(r)"
+              >
+                <lucide-icon [name]="iconEdit" size="14" />
+              </button>
+              <button
+                ui-button
+                variant="ghost"
+                size="icon"
+                type="button"
+                aria-label="Delete role"
+                [disabled]="r.isSystem"
+                (click)="deleteRole(r)"
+              >
+                <lucide-icon [name]="iconDelete" size="14" />
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </ui-card>
+
+  <!-- Permission editor -->
+  <ui-card
+    class="perm-editor"
+    [flush]="true"
+    [title]="selectedRole()?.name ?? 'Permissions'"
+    [subtitle]="selectedRole()?.description ?? 'Select a role to manage its permissions.'"
+  >
+    <div card-actions class="perm-actions">
+      @if (selectedRole() && !isLocked()) {
+        <button
+          ui-button
+          variant="secondary"
+          size="sm"
+          type="button"
+          (click)="resetPermissions()"
+          [disabled]="!hasChanges() || saving()"
+        >
+          Reset
+        </button>
+        <button
+          ui-button
+          variant="primary"
+          size="sm"
+          type="button"
+          (click)="savePermissions()"
+          [disabled]="!hasChanges() || saving()"
+        >
+          @if (saving()) {
+            <ui-spinner [size]="14" />
+            Saving…
+          } @else {
+            <lucide-icon [name]="iconSave" size="14" />
+            Save changes
+          }
+        </button>
+      }
+    </div>
+
+    @if (!selectedRole()) {
+      <ui-empty
+        [icon]="iconShield"
+        title="No role selected"
+        description="Pick a role on the left to view and edit its permissions."
+      />
+    } @else if (loadingPerms()) {
+      <div class="loading"><ui-spinner /> Loading permissions…</div>
+    } @else {
+      <div class="filter-row">
+        <div class="search">
+          <lucide-icon [name]="iconSearch" size="16" />
+          <input
+            type="search"
+            placeholder="Filter permissions…"
+            [ngModel]="filter()"
+            (ngModelChange)="filter.set($event)"
+          />
+        </div>
+        @if (isLocked()) {
+          <span class="locked">
+            <lucide-icon [name]="iconLock" size="14" />
+            SUPER_ADMIN always holds the wildcard permission.
+          </span>
+        }
+        <span class="count">
+          {{ assigned().size }} of {{ catalogue().length }} selected
+        </span>
+      </div>
+
+      <div class="groups">
+        @for (g of filteredGroups(); track g.resource) {
+          <section class="group">
+            <header>
+              <label class="group-head">
+                <input
+                  type="checkbox"
+                  [checked]="groupAllChecked(g)"
+                  [indeterminate]="groupSomeChecked(g)"
+                  [disabled]="isLocked()"
+                  (change)="selectAllInGroup(g, $any($event.target).checked)"
+                />
+                <span class="resource">{{ g.resource }}</span>
+                <span class="hint">
+                  {{ g.permissions.length }} permission{{ g.permissions.length === 1 ? '' : 's' }}
+                </span>
+              </label>
+            </header>
+            <div class="perms">
+              @for (p of g.permissions; track p.key) {
+                <label class="perm" [class.checked]="isAssigned(p.key)">
+                  <input
+                    type="checkbox"
+                    [checked]="isAssigned(p.key)"
+                    [disabled]="isLocked()"
+                    (change)="togglePermission(p.key)"
+                  />
+                  <span class="key">{{ p.key }}</span>
+                </label>
+              }
+            </div>
+          </section>
+        }
+      </div>
+    }
+  </ui-card>
+</div>

@@ -1,0 +1,84 @@
+:host {
+  display: block;
+}
+
+.table-card {
+  overflow: hidden;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.85rem 1.1rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+th {
+  font-weight: 600;
+  color: var(--text-subtle);
+  background: var(--surface-alt);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+tbody tr:hover {
+  background: var(--surface-alt);
+}
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.skeleton-row td,
+.empty-row td {
+  background: var(--surface) !important;
+}
+
+.code {
+  font-size: 0.8rem;
+  font-family: ui-monospace, monospace;
+  background: var(--surface-alt);
+  padding: 0.15rem 0.4rem;
+  border-radius: 4px;
+}
+
+.name {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.desc {
+  max-width: 320px;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.muted {
+  color: var(--text-subtle);
+}
+
+.actions-col {
+  width: 1px;
+  white-space: nowrap;
+}
+.actions-col button + button {
+  margin-left: 4px;
+}
+.actions-col button.danger {
+  color: #b91c1c;
+}
+.actions-col button.danger:hover {
+  background: rgba(220, 38, 38, 0.08);
+}

@@ -1,0 +1,166 @@
+<ui-page-header
+  eyebrow="Operations"
+  title="Branches"
+  subtitle="Workspaces that own properties, tenants, and ledgers. Each user signs in scoped to one branch."
+>
+  <button
+    ui-button
+    variant="secondary"
+    type="button"
+    (click)="load()"
+    [disabled]="loading()"
+    aria-label="Refresh branches"
+  >
+    <lucide-icon icon-left [name]="iconReload" size="16" />
+    Refresh
+  </button>
+  @if (canWrite()) {
+    <button ui-button variant="primary" type="button" (click)="openCreate()">
+      <lucide-icon icon-left [name]="iconPlus" size="16" />
+      New branch
+    </button>
+  }
+</ui-page-header>
+
+<ui-toolbar class="toolbar">
+  <ng-container toolbar-left>
+    <div class="search">
+      <lucide-icon [name]="iconSearch" size="16" />
+      <input
+        type="search"
+        placeholder="Search by name, location, or phone"
+        [formControl]="search"
+      />
+    </div>
+    <select
+      class="select"
+      [value]="statusFilter()"
+      (change)="onStatusChange($any($event.target).value)"
+      aria-label="Filter by status"
+    >
+      <option value="all">All statuses</option>
+      <option value="active">Active</option>
+      <option value="inactive">Inactive</option>
+    </select>
+  </ng-container>
+  <ng-container toolbar-right>
+    <span class="muted">
+      {{ visible() }} of {{ total() }} branch{{ total() === 1 ? '' : 'es' }}
+    </span>
+  </ng-container>
+</ui-toolbar>
+
+<ui-card class="table-card" [flush]="true">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Location</th>
+          <th>Phone</th>
+          <th>Status</th>
+          @if (canWrite()) {
+            <th class="actions-col">Actions</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          @for (n of [1, 2, 3, 4]; track n) {
+            <tr class="skeleton-row">
+              <td><ui-skeleton width="50%" height="14px" /></td>
+              <td><ui-skeleton width="70%" height="14px" /></td>
+              <td><ui-skeleton width="40%" height="14px" /></td>
+              <td><ui-skeleton width="40%" height="14px" /></td>
+              @if (canWrite()) {
+                <td><ui-skeleton width="60%" height="14px" /></td>
+              }
+            </tr>
+          }
+        } @else {
+          @for (b of rows(); track b.id) {
+            <tr>
+              <td>
+                <div class="name-cell">
+                  <span class="avatar" aria-hidden="true">
+                    <lucide-icon [name]="iconBranches" size="16" />
+                  </span>
+                  <div>
+                    <p class="primary">{{ b.name }}</p>
+                    <p class="sub">ID {{ b.id }}</p>
+                  </div>
+                </div>
+              </td>
+              <td class="location">{{ b.location }}</td>
+              <td class="phone">{{ b.phone }}</td>
+              <td>
+                @if (b.isActive) {
+                  <ui-badge tone="success">Active</ui-badge>
+                } @else {
+                  <ui-badge tone="neutral">Inactive</ui-badge>
+                }
+              </td>
+              @if (canWrite()) {
+                <td class="actions-col">
+                  <button
+                    ui-button
+                    variant="ghost"
+                    size="sm"
+                    type="button"
+                    (click)="openEdit(b)"
+                    aria-label="Edit branch"
+                  >
+                    <lucide-icon icon-left [name]="iconEdit" size="14" />
+                    Edit
+                  </button>
+                  <button
+                    ui-button
+                    variant="ghost"
+                    size="sm"
+                    type="button"
+                    class="danger"
+                    (click)="deleteBranch(b)"
+                    aria-label="Delete branch"
+                  >
+                    <lucide-icon icon-left [name]="iconDelete" size="14" />
+                    Delete
+                  </button>
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr class="empty-row">
+              <td [attr.colspan]="canWrite() ? 5 : 4">
+                @if (total() === 0) {
+                  <ui-empty
+                    [icon]="iconBranches"
+                    title="No branches yet"
+                    description="Create your first branch to start adding properties, units, and tenants."
+                  >
+                    @if (canWrite()) {
+                      <button
+                        ui-button
+                        variant="primary"
+                        type="button"
+                        (click)="openCreate()"
+                      >
+                        <lucide-icon icon-left [name]="iconPlus" size="16" />
+                        New branch
+                      </button>
+                    }
+                  </ui-empty>
+                } @else {
+                  <ui-empty
+                    [icon]="iconSearch"
+                    title="No branches match your filters"
+                    description="Try clearing the search or switching the status filter."
+                  />
+                }
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</ui-card>

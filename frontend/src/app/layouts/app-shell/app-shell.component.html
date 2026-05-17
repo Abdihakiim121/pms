@@ -1,0 +1,198 @@
+<div
+  class="shell"
+  [class.collapsed]="collapsed()"
+  [class.mobile-open]="mobileNavOpen()"
+>
+  <aside class="sidebar" aria-label="Primary">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">PM</div>
+      @if (!collapsed()) {
+        <div class="brand-text">
+          <p class="title">PMS</p>
+          <p class="sub">Admin console</p>
+        </div>
+      }
+    </div>
+
+    <nav class="nav" aria-label="Main navigation">
+      @for (menu of menus; track menu.label) {
+        @if (isMenuVisible(menu)) {
+          <div
+            class="menu"
+            [class.open]="isMenuOpen(menu)"
+            [class.active]="isMenuActive(menu)"
+          >
+            <button
+              type="button"
+              class="menu-header"
+              (click)="toggleMenu(menu)"
+              [attr.aria-expanded]="isMenuOpen(menu)"
+              [attr.aria-label]="menu.label"
+              [title]="collapsed() ? menu.label : null"
+            >
+              <span class="menu-icon">
+                <lucide-icon [name]="menu.icon" size="18" strokeWidth="1.8" />
+              </span>
+              @if (!collapsed()) {
+                <span class="menu-label">{{ menu.label }}</span>
+                <lucide-icon
+                  class="menu-chev"
+                  [name]="iconChev"
+                  size="14"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                />
+              }
+            </button>
+
+            @if (!collapsed() && isMenuOpen(menu)) {
+              <ul class="submenu" role="list">
+                @for (item of menu.children; track item.path) {
+                  @if (isItemVisible(item)) {
+                    <li>
+                      <a
+                        class="nav-link"
+                        [routerLink]="item.path"
+                        routerLinkActive="active"
+                        [routerLinkActiveOptions]="{ exact: false }"
+                        (click)="closeMobileNav()"
+                      >
+                        <lucide-icon
+                          [name]="item.icon"
+                          size="15"
+                          strokeWidth="1.8"
+                        />
+                        <span>{{ item.label }}</span>
+                      </a>
+                    </li>
+                  }
+                }
+              </ul>
+            }
+          </div>
+        }
+      }
+    </nav>
+
+    <button
+      type="button"
+      class="collapse-btn"
+      (click)="toggleCollapsed()"
+      [attr.aria-label]="collapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
+    >
+      <lucide-icon [name]="collapsed() ? iconOpen : iconClose" size="18" />
+      @if (!collapsed()) {
+        <span>Collapse</span>
+      }
+    </button>
+  </aside>
+
+  @if (mobileNavOpen()) {
+    <button
+      type="button"
+      class="mobile-scrim"
+      aria-label="Close menu"
+      (click)="closeMobileNav()"
+    ></button>
+  }
+
+  <div class="main">
+    <header class="topbar" role="banner">
+      <button
+        type="button"
+        class="icon-btn mobile-only"
+        (click)="toggleMobileNav()"
+        aria-label="Open navigation"
+      >
+        <lucide-icon [name]="iconOpen" size="20" />
+      </button>
+
+      <nav class="crumbs" aria-label="Breadcrumb">
+        @for (
+          c of breadcrumbs();
+          track c.url;
+          let i = $index;
+          let last = $last
+        ) {
+          @if (i > 0) {
+            <lucide-icon
+              class="crumb-sep"
+              [name]="iconChev"
+              size="14"
+              aria-hidden="true"
+            />
+          }
+          @if (last) {
+            <span class="crumb current" aria-current="page">{{ c.label }}</span>
+          } @else if (c.url) {
+            <a class="crumb" [routerLink]="c.url">{{ c.label }}</a>
+          } @else {
+            <span class="crumb">{{ c.label }}</span>
+          }
+        }
+      </nav>
+
+      <div class="topbar-actions">
+        <button
+          type="button"
+          class="icon-btn"
+          (click)="toggleTheme()"
+          [attr.aria-label]="
+            theme.theme() === 'dark'
+              ? 'Switch to light mode'
+              : 'Switch to dark mode'
+          "
+        >
+          <lucide-icon
+            [name]="theme.theme() === 'dark' ? iconSun : iconMoon"
+            size="18"
+          />
+        </button>
+
+        <div class="user-menu" [class.open]="menuOpen()">
+          <button
+            type="button"
+            class="user-trigger"
+            (click)="toggleUserMenu()"
+            [attr.aria-expanded]="menuOpen()"
+            aria-haspopup="menu"
+          >
+            <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+            <span class="who">
+              <span class="name">{{ auth.fullName() }}</span>
+              <span class="role">{{ roleLabel() }}</span>
+            </span>
+          </button>
+          @if (menuOpen()) {
+            <div class="user-popover" role="menu">
+              <div class="user-popover-head">
+                <span class="avatar lg" aria-hidden="true">{{
+                  initials()
+                }}</span>
+                <div>
+                  <p class="name">{{ auth.fullName() }}</p>
+                  <p class="role">{{ roleLabel() }}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="popover-item danger"
+                (click)="logout()"
+              >
+                <lucide-icon [name]="iconLogout" size="16" />
+                Log out
+              </button>
+            </div>
+          }
+        </div>
+      </div>
+    </header>
+
+    <main class="content" id="main-content">
+      <router-outlet />
+    </main>
+  </div>
+</div>
+
+<ui-toast-host />
+<ui-progress-bar />

@@ -1,0 +1,238 @@
+<ui-page-header
+  eyebrow="Operations"
+  title="Properties"
+  subtitle="The buildings and complexes managed by each branch. Units, leases, and payments hang off here."
+>
+  <button
+    ui-button
+    variant="secondary"
+    type="button"
+    (click)="load()"
+    [disabled]="loading()"
+    aria-label="Refresh properties"
+  >
+    <lucide-icon icon-left [name]="iconReload" size="16" />
+    Refresh
+  </button>
+  @if (canWrite()) {
+    <button ui-button variant="primary" type="button" (click)="openCreate()">
+      <lucide-icon icon-left [name]="iconPlus" size="16" />
+      New property
+    </button>
+  }
+</ui-page-header>
+
+<ui-toolbar class="toolbar">
+  <ng-container toolbar-left>
+    <div class="search">
+      <lucide-icon [name]="iconSearch" size="16" />
+      <input
+        type="search"
+        placeholder="Search by name"
+        [formControl]="search"
+        (keyup.enter)="load(true)"
+      />
+    </div>
+
+    @if (canPickBranch()) {
+      <select
+        class="select"
+        (change)="onBranchFilterChange($any($event.target).value)"
+        aria-label="Filter by branch"
+      >
+        <option value="all">All branches</option>
+        @for (b of branches(); track b.id) {
+          <option [value]="b.id">{{ b.name }}</option>
+        }
+      </select>
+    }
+
+    <select
+      class="select"
+      [formControl]="typeFilter"
+      aria-label="Filter by type"
+    >
+      <option value="all">All types</option>
+      @for (t of typeOptions; track t.value) {
+        <option [value]="t.value">{{ t.label }}</option>
+      }
+    </select>
+
+    <select
+      class="select"
+      [formControl]="statusFilter"
+      aria-label="Filter by status"
+    >
+      <option value="all">All statuses</option>
+      <option value="ACTIVE">Active</option>
+      <option value="INACTIVE">Inactive</option>
+    </select>
+  </ng-container>
+  <ng-container toolbar-right>
+    <span class="muted">{{ total() }} result{{ total() === 1 ? '' : 's' }}</span>
+  </ng-container>
+</ui-toolbar>
+
+<ui-card class="table-card" [flush]="true">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Branch</th>
+          <th>Type</th>
+          <th>Owner</th>
+          <th>Occupancy</th>
+          <th>Status</th>
+          @if (showActionsColumn()) {
+            <th class="actions-col">Actions</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          @for (n of [1, 2, 3, 4, 5]; track n) {
+            <tr class="skeleton-row">
+              <td><ui-skeleton width="60%" height="14px" /></td>
+              <td><ui-skeleton width="40%" height="14px" /></td>
+              <td><ui-skeleton width="40%" height="14px" /></td>
+              <td><ui-skeleton width="55%" height="14px" /></td>
+              <td><ui-skeleton width="50%" height="14px" /></td>
+              <td><ui-skeleton width="40%" height="14px" /></td>
+              @if (showActionsColumn()) {
+                <td><ui-skeleton width="60%" height="14px" /></td>
+              }
+            </tr>
+          }
+        } @else {
+          @for (p of filteredRows(); track p.id) {
+            <tr>
+              <td>
+                <div class="name-cell">
+                  <span class="avatar" aria-hidden="true">
+                    <lucide-icon [name]="iconForType(p.type)" size="16" />
+                  </span>
+                  <div>
+                    <p class="primary">{{ p.name }}</p>
+                    <p class="sub">{{ p.address }}</p>
+                  </div>
+                </div>
+              </td>
+              <td class="branch-col">
+                {{ p.branch?.name ?? '—' }}
+              </td>
+              <td>
+                <ui-badge tone="neutral">{{ formatType(p.type) }}</ui-badge>
+              </td>
+              <td>
+                <div class="owner-cell">
+                  <p class="primary">{{ p.ownerName }}</p>
+                  <p class="sub">{{ p.ownerPhone }}</p>
+                </div>
+              </td>
+              <td>
+                <div class="occ-cell">
+                  <div class="occ-bar" [attr.aria-label]="occupancyPct(p) + '% occupied'">
+                    <span [style.width.%]="occupancyPct(p)"></span>
+                  </div>
+                  <p class="occ-text">
+                    {{ p.occupiedCount ?? 0 }} / {{ p.unitCount ?? 0 }} units
+                  </p>
+                </div>
+              </td>
+              <td>
+                @if (p.status === 'ACTIVE') {
+                  <ui-badge tone="success">Active</ui-badge>
+                } @else {
+                  <ui-badge tone="neutral">Inactive</ui-badge>
+                }
+              </td>
+              @if (showActionsColumn()) {
+                <td class="actions-col">
+                  @if (canViewUnitLabels()) {
+                    <button
+                      ui-button
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      (click)="openUnitLabels(p)"
+                      aria-label="Manage unit labels"
+                    >
+                      <lucide-icon icon-left [name]="iconTags" size="14" />
+                      Labels
+                    </button>
+                  }
+                  @if (canWrite()) {
+                    <button
+                      ui-button
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      (click)="openEdit(p)"
+                      aria-label="Edit property"
+                    >
+                      <lucide-icon icon-left [name]="iconEdit" size="14" />
+                      Edit
+                    </button>
+                    <button
+                      ui-button
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      class="danger"
+                      (click)="deleteProperty(p)"
+                      aria-label="Delete property"
+                    >
+                      <lucide-icon icon-left [name]="iconDelete" size="14" />
+                      Delete
+                    </button>
+                  }
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr class="empty-row">
+              <td [attr.colspan]="showActionsColumn() ? 7 : 6">
+                @if (total() === 0) {
+                  <ui-empty
+                    [icon]="iconBuilding"
+                    title="No properties yet"
+                    description="Create your first property to start adding units, tenants, and leases."
+                  >
+                    @if (canWrite()) {
+                      <button
+                        ui-button
+                        variant="primary"
+                        type="button"
+                        (click)="openCreate()"
+                      >
+                        <lucide-icon icon-left [name]="iconPlus" size="16" />
+                        New property
+                      </button>
+                    }
+                  </ui-empty>
+                } @else {
+                  <ui-empty
+                    [icon]="iconSearch"
+                    title="No properties match your filters"
+                    description="Try clearing the type or status filter, or change the branch."
+                  />
+                }
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</ui-card>
+
+@if (!loading() && total() > 0) {
+  <ui-pagination
+    [page]="pageIndex()"
+    [pageSize]="pageSize()"
+    [total]="total()"
+    [disabled]="loading()"
+    (pageChange)="onPageChange($event)"
+  />
+}

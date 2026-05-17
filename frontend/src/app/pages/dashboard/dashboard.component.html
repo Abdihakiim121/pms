@@ -1,0 +1,88 @@
+<ui-page-header
+  eyebrow="Overview"
+  [title]="'Welcome back, ' + firstName()"
+  subtitle="Here's a quick snapshot of your portfolio. KPIs will become live once the corresponding modules are wired."
+/>
+
+<div class="kpis">
+  <article class="kpi">
+    <div class="head">
+      <div class="icon brand"><lucide-icon [name]="iconBranches" size="18" /></div>
+      <ui-badge tone="success">
+        <lucide-icon [name]="iconArrow" size="12" />
+        +0%
+      </ui-badge>
+    </div>
+    <p class="label">Active branches</p>
+    <p class="value">—</p>
+    <p class="meta">Awaiting branches module</p>
+  </article>
+
+  <article class="kpi">
+    <div class="head">
+      <div class="icon info"><lucide-icon [name]="iconTenants" size="18" /></div>
+      <ui-badge tone="info">Live soon</ui-badge>
+    </div>
+    <p class="label">Active tenants</p>
+    <p class="value">—</p>
+    <p class="meta">Awaiting tenants module</p>
+  </article>
+
+  <article class="kpi">
+    <div class="head">
+      <div class="icon success"><lucide-icon [name]="iconPayments" size="18" /></div>
+      <ui-badge tone="neutral">This month</ui-badge>
+    </div>
+    <p class="label">Payments collected</p>
+    <p class="value">—</p>
+    <p class="meta">Awaiting payments module</p>
+  </article>
+
+  <article class="kpi">
+    <div class="head">
+      <div class="icon warning"><lucide-icon [name]="iconMaintenance" size="18" /></div>
+      <ui-badge tone="warning">Open</ui-badge>
+    </div>
+    <p class="label">Open maintenance</p>
+    <p class="value">—</p>
+    <p class="meta">Awaiting maintenance module</p>
+  </article>
+</div>
+
+<div class="row">
+  <ui-card title="Your session" subtitle="Permissions resolved on this token">
+    <div class="session-row">
+      <div class="session-block">
+        <p class="ui-label">Signed in as</p>
+        <p class="session-value">{{ auth.fullName() }}</p>
+      </div>
+      <div class="session-block">
+        <p class="ui-label">Effective permissions</p>
+        <p class="session-value">
+          {{ permCount() }} permission{{ permCount() === 1 ? '' : 's' }}
+        </p>
+      </div>
+      <div class="session-block">
+        <p class="ui-label">Mode</p>
+        <p class="session-value">
+          @if (auth.isSuperAdmin()) {
+            <ui-badge tone="brand">
+              <lucide-icon [name]="iconShield" size="12" />
+              Super admin
+            </ui-badge>
+          } @else {
+            Branch-scoped
+          }
+        </p>
+      </div>
+    </div>
+  </ui-card>
+
+  <ui-card title="Next steps" subtitle="Suggested onboarding actions">
+    <ul class="next-list">
+      <li>Configure branches and properties under Operations.</li>
+      <li>Invite teammates from Administration → Management.</li>
+      <li>Define custom roles and fine-tune permissions.</li>
+    </ul>
+  </ui-card>
+</div>
