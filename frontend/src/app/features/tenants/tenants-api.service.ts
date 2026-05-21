@@ -1,10 +1,9 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { catchError, of, type Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { catchError, map, of, type Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import type { ApiEnvelope } from '../../core/models/api-response.model';
+import type { ApiEnvelope, PagedResponse } from '../../core/models/api-response.model';
 import type { BranchDto } from '../branches/branches-api.service';
 import { skipErrorToast } from '../../core/http/http-context.tokens';
 
@@ -54,15 +53,6 @@ export interface TenantDto {
   updatedAt?: string;
 }
 
-export interface TenantsListResponse {
-  statusCode: number;
-  message?: string;
-  data: TenantDto[];
-  total: number;
-  page: number;
-  limit: number;
-}
-
 export interface CreateTenantPayload {
   branchId: number;
   fullName: string;
@@ -85,20 +75,20 @@ export class TenantsApiService {
     limit = 10,
     search?: string,
     branchId?: number,
-  ): Observable<TenantsListResponse> {
+  ): Observable<PagedResponse<TenantDto>> {
     let params = new HttpParams()
       .set('page', String(page))
       .set('limit', String(limit));
     if (search?.trim()) params = params.set('search', search.trim());
     if (branchId != null) params = params.set('branchId', String(branchId));
-    return this.http.get<TenantsListResponse>(this.base, { params });
+    return this.http.get<PagedResponse<TenantDto>>(this.base, { params });
   }
 
   listSafe(branchId?: number): Observable<TenantDto[]> {
     let params = new HttpParams().set('page', '1').set('limit', '100');
     if (branchId != null) params = params.set('branchId', String(branchId));
     return this.http
-      .get<TenantsListResponse>(this.base, { params, ...skipErrorToast() })
+      .get<PagedResponse<TenantDto>>(this.base, { params, ...skipErrorToast() })
       .pipe(
         map((r) => r.data ?? []),
         catchError(() => of<TenantDto[]>([])),

@@ -83,10 +83,19 @@ export class PropertyUnitSlotsService {
     if (exists) {
       throw new ConflictException(`Label "${label}" already exists for this property.`);
     }
+    let sortOrder = dto.sortOrder;
+    if (sortOrder == null) {
+      const maxRow = await this.slotRepo
+        .createQueryBuilder('s')
+        .select('MAX(s.sortOrder)', 'max')
+        .where('s.propertyId = :propertyId', { propertyId })
+        .getRawOne<{ max: string | null }>();
+      sortOrder = (maxRow?.max != null ? Number(maxRow.max) : -1) + 1;
+    }
     const row = this.slotRepo.create({
       propertyId,
       label,
-      sortOrder: dto.sortOrder ?? 0,
+      sortOrder,
       isActive: dto.isActive ?? true,
     });
     return this.slotRepo.save(row);
@@ -98,6 +107,13 @@ export class PropertyUnitSlotsService {
     rawLabels: string[],
   ): Promise<{ created: number; slots: PropertyUnitSlot[] }> {
     await this.ensurePropertyScoped(user, propertyId);
+    const maxRow = await this.slotRepo
+      .createQueryBuilder('s')
+      .select('MAX(s.sortOrder)', 'max')
+      .where('s.propertyId = :propertyId', { propertyId })
+      .getRawOne<{ max: string | null }>();
+    let nextSort = (maxRow?.max != null ? Number(maxRow.max) : -1) + 1;
+
     const seen = new Set<string>();
     const slots: PropertyUnitSlot[] = [];
     for (const raw of rawLabels) {
@@ -112,7 +128,7 @@ export class PropertyUnitSlotsService {
         this.slotRepo.create({
           propertyId,
           label,
-          sortOrder: 0,
+          sortOrder: nextSort++,
           isActive: true,
         }),
       );

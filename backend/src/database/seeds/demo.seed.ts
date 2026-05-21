@@ -11,6 +11,7 @@ import * as bcrypt from 'bcrypt';
 import { AppDataSource } from '../data-source';
 
 import { Branch } from '../../modules/branches/entities/branch.entity';
+import { Role as RoleEntity } from '../../modules/roles/entities/role.entity';
 import { User } from '../../modules/users/entities/user.entity';
 import { Property } from '../../modules/properties/entities/property.entity';
 import { Unit } from '../../modules/units/entities/unit.entity';
@@ -21,7 +22,6 @@ import { Payment } from '../../modules/payments/entities/payment.entity';
 import { MaintenanceRequest } from '../../modules/maintenance/entities/maintenance-request.entity';
 
 import {
-  Role,
   UnitStatus,
   PropertyType,
   PropertyStatus,
@@ -59,7 +59,17 @@ async function main() {
 
     await AppDataSource.transaction(async (m) => {
       const branchRepo = m.getRepository(Branch);
+      const roleRepo = m.getRepository(RoleEntity);
       const userRepo = m.getRepository(User);
+
+      // Look up built-in role IDs seeded by RolesModule.onModuleInit
+      const builtInRoles = await roleRepo.find({ where: { isSystem: true } });
+      const roleIdByName = new Map(builtInRoles.map((r) => [r.name, r.id]));
+      const branchAdminRoleId = roleIdByName.get('BRANCH_ADMIN');
+      const accountantRoleId = roleIdByName.get('ACCOUNTANT');
+      if (!branchAdminRoleId || !accountantRoleId) {
+        throw new Error('[seed:demo] Built-in roles not seeded yet — run the application once to initialise roles');
+      }
       const propertyRepo = m.getRepository(Property);
       const unitRepo = m.getRepository(Unit);
       const slotRepo = m.getRepository(PropertyUnitSlot);
@@ -87,7 +97,7 @@ async function main() {
           fullName: 'Asha Branch Admin',
           email: 'branch.admin@demo.local',
           password: branchAdminPwd,
-          role: Role.BRANCH_ADMIN,
+          roleId: branchAdminRoleId,
           isActive: true,
           branchId: branch.id,
         }),
@@ -97,7 +107,7 @@ async function main() {
           fullName: 'Brian Accountant',
           email: 'accountant@demo.local',
           password: accountantPwd,
-          role: Role.ACCOUNTANT,
+          roleId: accountantRoleId,
           isActive: true,
           branchId: branch.id,
         }),

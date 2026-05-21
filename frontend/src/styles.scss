@@ -38,6 +38,9 @@
   --radius: 10px;
   --radius-lg: 14px;
 
+  --danger: #b91c1c;
+  --danger-muted: rgba(220 38 38 / 0.08);
+
   --sidebar-w: 248px;
   --sidebar-w-collapsed: 72px;
   --topbar-h: 60px;
@@ -58,6 +61,9 @@
   --text-muted: #aab4c8;
   --text-subtle: #8b97b1;
   --text-faint: #5e6c8a;
+
+  --danger: #f87171;
+  --danger-muted: rgba(248 113 113 / 0.12);
 }
 
 * {
@@ -157,4 +163,102 @@ body {
 }
 .ui-dialog-panel {
   max-width: calc(100vw - 2rem);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Shared page patterns — search, filters, data tables, actions               */
+/* Used by every feature list page; individual SCSs keep only unique styles.  */
+/* -------------------------------------------------------------------------- */
+
+@layer components {
+  /* Search input with embedded leading icon */
+  .search {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+  .search lucide-icon {
+    position: absolute;
+    left: 0.65rem;
+    color: var(--text-subtle);
+    pointer-events: none;
+  }
+  .search input {
+    padding: 0.5rem 0.7rem 0.5rem 2rem;
+    min-width: 240px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+  }
+  .search input:focus {
+    border-color: var(--brand-500);
+    box-shadow: 0 0 0 3px rgb(37 99 235 / 0.18);
+  }
+
+  /* Filter / sort select */
+  .select {
+    padding: 0.5rem 0.7rem;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-size: 0.9rem;
+  }
+
+  /* Muted result count or label */
+  .muted {
+    color: var(--text-subtle);
+    font-size: 0.85rem;
+  }
+
+  /* Data table scoped to .table-wrap so element selectors stay safe */
+  .table-wrap { overflow-x: auto; }
+  .table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  .table-wrap th,
+  .table-wrap td {
+    text-align: left;
+    padding: 0.85rem 1.1rem;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+  }
+  .table-wrap th {
+    font-weight: 600;
+    color: var(--text-subtle);
+    background: var(--surface-alt);
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .table-wrap tbody tr:hover { background: var(--surface-alt); }
+  .table-wrap tbody tr:last-child td { border-bottom: none; }
+  .table-wrap .skeleton-row td,
+  .table-wrap .empty-row td { background: var(--surface) !important; }
+
+  /* Icon + name cell layout */
+  .name-cell { display: flex; align-items: center; gap: 0.75rem; }
+
+  /* Text hierarchy inside cells */
+  .primary { margin: 0; color: var(--text); font-weight: 500; }
+  .sub { margin: 2px 0 0; color: var(--text-subtle); font-size: 0.72rem; }
+
+  /* Collapsed actions column with danger variant */
+  .actions-col { width: 1px; white-space: nowrap; }
+  .actions-col button + button { margin-left: 4px; }
+  .actions-col button.danger { color: var(--danger); }
+  .actions-col button.danger:hover { background: var(--danger-muted); }
+
+  /* Inline danger alert banner */
+  .alert {
+    background: var(--danger-muted);
+    color: var(--danger);
+    border: 1px solid rgb(220 38 38 / 0.2);
+    border-radius: var(--radius);
+    padding: 0.55rem 0.75rem;
+    font-size: 0.85rem;
+    margin-bottom: 1rem;
+  }
 }

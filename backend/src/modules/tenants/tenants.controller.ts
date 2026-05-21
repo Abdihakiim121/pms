@@ -11,37 +11,22 @@ import {
   Post,
   Query,
   UploadedFile,
-  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { TenantsService } from './tenants.service';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtUserPayload } from '../../common/interfaces/jwt-user.interface';
-import { Permission, Role } from '../../common/enums';
+import { Permission } from '../../common/enums';
 import { ListTenantsQueryDto } from './dto/list-tenants-query.dto';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
 
-/** Same cohort as tenant reads; TENANTS_* permissions still gate capability. DB-assigned tenants:write survives RolesGuard for STAFF/ACCOUNTANT. */
-const TENANTS_CONTRIBUTORS: Role[] = [
-  Role.SUPER_ADMIN,
-  Role.BRANCH_ADMIN,
-  Role.ACCOUNTANT,
-  Role.PROPERTY_MANAGER,
-  Role.STAFF,
-];
-
 @Controller('tenants')
-@UseGuards(RolesGuard, PermissionsGuard)
 export class TenantsController {
   constructor(private readonly tenantsService: TenantsService) {}
 
-  @Roles(...TENANTS_CONTRIBUTORS)
   @RequirePermission(Permission.TENANTS_READ)
   @Get()
   list(
@@ -51,15 +36,13 @@ export class TenantsController {
     return this.tenantsService.list(user, query);
   }
 
-  /** Must stay above `@Get(':id')` so `document-types` is not parsed as an id. */
-  @Roles(...TENANTS_CONTRIBUTORS)
+  /** Must stay above @Get(':id') so `document-types` is not parsed as an id. */
   @RequirePermission(Permission.TENANTS_READ)
   @Get('document-types')
   listDocumentTypes() {
     return this.tenantsService.listDocumentTypes();
   }
 
-  @Roles(...TENANTS_CONTRIBUTORS)
   @RequirePermission(Permission.TENANTS_READ)
   @Get(':id/documents')
   listDocuments(
@@ -69,7 +52,6 @@ export class TenantsController {
     return this.tenantsService.listTenantDocuments(user, id);
   }
 
-  @Roles(...TENANTS_CONTRIBUTORS)
   @RequirePermission(Permission.TENANTS_READ)
   @Get(':id')
   findOne(
@@ -79,14 +61,12 @@ export class TenantsController {
     return this.tenantsService.findOne(user, id);
   }
 
-  @Roles(...TENANTS_CONTRIBUTORS)
   @RequirePermission(Permission.TENANTS_WRITE)
   @Post()
   create(@CurrentUser() user: JwtUserPayload, @Body() dto: CreateTenantDto) {
     return this.tenantsService.create(user, dto);
   }
 
-  @Roles(...TENANTS_CONTRIBUTORS)
   @RequirePermission(Permission.TENANTS_WRITE)
   @Patch(':id')
   update(
@@ -97,7 +77,6 @@ export class TenantsController {
     return this.tenantsService.update(user, id, dto);
   }
 
-  @Roles(...TENANTS_CONTRIBUTORS)
   @RequirePermission(Permission.TENANTS_WRITE)
   @Delete(':id')
   remove(
@@ -107,7 +86,6 @@ export class TenantsController {
     return this.tenantsService.remove(user, id);
   }
 
-  @Roles(...TENANTS_CONTRIBUTORS)
   @RequirePermission(Permission.TENANTS_WRITE)
   @Post(':id/documents')
   @UseInterceptors(
@@ -123,17 +101,14 @@ export class TenantsController {
     @Body('documentTypeId') documentTypeIdRaw?: string,
     @Body('notes') notes?: string,
   ) {
-    if (!file) {
-      throw new BadRequestException('file is required');
-    }
+    if (!file) throw new BadRequestException('file is required');
     const documentTypeId = Number(documentTypeIdRaw);
     if (!Number.isInteger(documentTypeId) || documentTypeId < 1) {
-      throw new BadRequestException('documentTypeId is required and must be a positive integer');
+      throw new BadRequestException('documentTypeId must be a positive integer');
     }
     return this.tenantsService.addDocument(user, id, file, documentTypeId, notes);
   }
 
-  @Roles(...TENANTS_CONTRIBUTORS)
   @RequirePermission(Permission.TENANTS_WRITE)
   @Delete(':id/documents/:documentId')
   removeDocument(

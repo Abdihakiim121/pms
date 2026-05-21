@@ -1,10 +1,9 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { catchError, of, type Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { catchError, map, of, type Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import type { ApiEnvelope } from '../../core/models/api-response.model';
+import type { ApiEnvelope, PagedResponse } from '../../core/models/api-response.model';
 import type { BranchDto } from '../branches/branches-api.service';
 import { skipErrorToast } from '../../core/http/http-context.tokens';
 
@@ -45,14 +44,6 @@ export interface PropertyDto {
   updatedAt?: string;
 }
 
-export interface PropertiesListResponse {
-  statusCode: number;
-  message?: string;
-  data: PropertyDto[];
-  total: number;
-  page: number;
-  limit: number;
-}
 
 export interface CreatePropertyPayload {
   branchId: number;
@@ -78,13 +69,13 @@ export class PropertiesApiService {
     limit = 10,
     search?: string,
     branchId?: number,
-  ): Observable<PropertiesListResponse> {
+  ): Observable<PagedResponse<PropertyDto>> {
     let params = new HttpParams()
       .set('page', String(page))
       .set('limit', String(limit));
     if (search?.trim()) params = params.set('search', search.trim());
     if (branchId != null) params = params.set('branchId', String(branchId));
-    return this.http.get<PropertiesListResponse>(this.base, { params });
+    return this.http.get<PagedResponse<PropertyDto>>(this.base, { params });
   }
 
   /**
@@ -96,7 +87,7 @@ export class PropertiesApiService {
     let params = new HttpParams().set('page', '1').set('limit', '100');
     if (branchId != null) params = params.set('branchId', String(branchId));
     return this.http
-      .get<PropertiesListResponse>(this.base, {
+      .get<PagedResponse<PropertyDto>>(this.base, {
         params,
         ...skipErrorToast(),
       })

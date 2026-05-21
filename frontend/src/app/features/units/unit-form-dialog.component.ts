@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -57,7 +56,6 @@ export interface UnitFormDialogData {
   selector: 'app-unit-form-dialog',
   standalone: true,
   imports: [
-    CommonModule,
     ReactiveFormsModule,
     UiDialogComponent,
     UiButtonComponent,
@@ -81,8 +79,7 @@ export interface UnitFormDialogData {
             <ui-form-field
               class="col-2"
               label="Branch"
-              [required]="true"
-              hint="Optionally narrow the list; all properties load until you pick one."
+              hint="Optionally narrow the property list to one branch."
             >
               <select
                 [value]="branchFilter() ?? ''"
@@ -106,11 +103,7 @@ export interface UnitFormDialogData {
           >
             <select formControlName="propertyId">
               <option [ngValue]="null" disabled>
-                {{
-                  properties().length === 0
-                    ? 'No properties available'
-                    : 'Select a property…'
-                }}
+                {{ properties().length === 0 ? 'No properties available' : 'Select a property…' }}
               </option>
               @for (p of properties(); track p.id) {
                 <option [ngValue]="p.id">{{ p.name }}</option>
@@ -119,57 +112,25 @@ export interface UnitFormDialogData {
           </ui-form-field>
 
           <ui-form-field
-            label="Unit label"
+            label="Unit number"
             [required]="true"
-            [error]="fieldError('propertyUnitSlotId')"
-            hint="Pick a label defined for this property (e.g. A1, B2). Add one below if the list is empty."
+            [error]="fieldError('unitNumber')"
+            [hint]="unitNumberHint()"
           >
-            <select formControlName="propertyUnitSlotId">
-              <option [ngValue]="null" disabled>
-                {{
-                  selectableSlots().length === 0
-                    ? 'No free labels — add one under this property first'
-                    : 'Select a unit label…'
-                }}
-              </option>
+            <input
+              type="text"
+              formControlName="unitNumber"
+              list="unit-number-suggestions"
+              placeholder="e.g. 101, A-2, B3"
+              autocomplete="off"
+              maxlength="50"
+            />
+            <datalist id="unit-number-suggestions">
               @for (s of selectableSlots(); track s.id) {
-                <option [ngValue]="s.id">{{ s.label }}</option>
+                <option [value]="s.label"></option>
               }
-            </select>
+            </datalist>
           </ui-form-field>
-
-          @if (!isEdit()) {
-            <ui-form-field
-              class="col-2"
-              label="New label for this property"
-              hint="Creates a slot you can reuse for other units later (same naming you use on doors / leases)."
-            >
-              <div class="inline-add">
-                <input
-                  type="text"
-                  [value]="quickLabel()"
-                  (input)="onQuickLabelInput($event)"
-                  placeholder="e.g. A3, B1"
-                  autocomplete="off"
-                  maxlength="50"
-                  [disabled]="form.controls.propertyId.value == null || saving()"
-                />
-                <button
-                  type="button"
-                  ui-button
-                  variant="secondary"
-                  (click)="addQuickSlot()"
-                  [disabled]="
-                    saving() ||
-                    form.controls.propertyId.value == null ||
-                    !quickLabel().trim()
-                  "
-                >
-                  Add label
-                </button>
-              </div>
-            </ui-form-field>
-          }
 
           <ui-form-field
             label="Status"
@@ -268,26 +229,10 @@ export interface UnitFormDialogData {
         grid-template-columns: 1fr 1fr;
         gap: 0.85rem 1rem;
       }
-      .col-2 {
-        grid-column: 1 / -1;
-      }
+      .col-2 { grid-column: 1 / -1; }
       @media (max-width: 540px) {
-        .grid {
-          grid-template-columns: 1fr;
-        }
-        .col-2 {
-          grid-column: auto;
-        }
-      }
-      .inline-add {
-        display: flex;
-        gap: 0.5rem;
-        flex-wrap: wrap;
-        align-items: center;
-      }
-      .inline-add input {
-        flex: 1 1 140px;
-        min-width: 0;
+        .grid { grid-template-columns: 1fr; }
+        .col-2 { grid-column: auto; }
       }
     `,
   ],
@@ -306,8 +251,6 @@ export class UnitFormDialogComponent implements OnInit, OnDestroy {
   readonly branches = signal<BranchDto[]>([]);
   readonly properties = signal<PropertyDto[]>([]);
   readonly slots = signal<PropertyUnitSlotDto[]>([]);
-  readonly quickLabel = signal('');
-  /** The branch the property picker is currently filtered to. */
   readonly branchFilter = signal<number | null>(null);
 
   private propertyIdSub?: Subscription;
@@ -315,37 +258,37 @@ export class UnitFormDialogComponent implements OnInit, OnDestroy {
   readonly isEdit = computed(() => this.data.unit != null);
   readonly canPickBranch = computed(() => this.auth.isSuperAdmin());
 
-  /** Labels that are free, or the slot already tied to this unit when editing. */
+  /** Slots that are free, or already tied to this unit when editing. */
   readonly selectableSlots = computed(() => {
-    const all = this.slots();
     const editUnitId = this.data.unit?.id;
-    return all.filter(
-      (s) =>
-        s.isActive &&
-        (s.assignedToUnitId == null || s.assignedToUnitId === editUnitId),
+    return this.slots().filter(
+      (s) => s.isActive && (s.assignedToUnitId == null || s.assignedToUnitId === editUnitId),
     );
   });
 
   readonly propertyHint = computed(() => {
     if (this.properties().length === 0) {
       return this.canPickBranch()
-        ? 'No properties match this filter yet — create one in Properties first.'
+        ? 'No properties match this filter — create one in Properties first.'
         : 'No properties yet — create one in Properties first.';
     }
     if (this.canPickBranch() && this.branchFilter() == null && !this.isEdit()) {
-      return 'Pick a branch above to narrow this list to one branch.';
+      return 'Pick a branch above to narrow this list.';
     }
     return undefined;
   });
 
+  readonly unitNumberHint = computed(() => {
+    const count = this.selectableSlots().length;
+    if (count === 0) return 'Type any number (e.g. 101, A-2) — it will be registered automatically.';
+    return `${count} existing number${count === 1 ? '' : 's'} — pick one or type a new one.`;
+  });
+
   readonly form = this.fb.group({
     propertyId: this.fb.control<number | null>(null, [Validators.required]),
-    propertyUnitSlotId: this.fb.control<number | null>(null, [Validators.required]),
+    unitNumber: this.fb.control('', [Validators.required, Validators.maxLength(50)]),
     status: this.fb.control<UnitStatus>('VACANT', [Validators.required]),
-    rentAmount: this.fb.control<number | null>(null, [
-      Validators.required,
-      Validators.min(0),
-    ]),
+    rentAmount: this.fb.control<number | null>(null, [Validators.required, Validators.min(0)]),
     floor: this.fb.control<number | null>(null),
     bedrooms: this.fb.control<number | null>(null, [Validators.min(0)]),
     bathrooms: this.fb.control<number | null>(null, [Validators.min(0)]),
@@ -357,39 +300,27 @@ export class UnitFormDialogComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    this.propertyIdSub = this.form.controls.propertyId.valueChanges.subscribe(
-      (pid) => {
-        if (this.isEdit()) return;
-        this.form.controls.propertyUnitSlotId.setValue(null, {
-          emitEvent: false,
-        });
-        this.quickLabel.set('');
-        if (pid == null) {
-          this.slots.set([]);
-          return;
-        }
-        this.loadSlots(pid);
-      },
-    );
+    this.propertyIdSub = this.form.controls.propertyId.valueChanges.subscribe((pid) => {
+      if (this.isEdit()) return;
+      // Clear unit number when user switches properties so stale suggestions don't confuse.
+      this.form.controls.unitNumber.setValue('', { emitEvent: false });
+      this.slots.set([]);
+      if (pid != null) this.loadSlots(pid);
+    });
 
     if (this.data.branches?.length) {
       this.branches.set(this.data.branches);
     } else if (this.canPickBranch()) {
-      this.branchesApi.listSafe().subscribe({
-        next: (bs) => this.branches.set(bs),
-      });
+      this.branchesApi.listSafe().subscribe({ next: (bs) => this.branches.set(bs) });
     }
 
     if (this.data.unit) {
       this.hydrateFromUnit(this.data.unit);
     } else if (!this.canPickBranch()) {
-      // Branch-scoped roles: load properties for their branch (JWT / profile).
       const userBranch = this.auth.branchId();
       this.branchFilter.set(userBranch ?? null);
       this.loadProperties(userBranch ?? undefined);
     } else {
-      // Super-admin create: backend returns every branch when branchId is
-      // omitted — no need to wait for the branch picker.
       this.loadProperties(undefined);
     }
   }
@@ -398,36 +329,18 @@ export class UnitFormDialogComponent implements OnInit, OnDestroy {
     this.propertyIdSub?.unsubscribe();
   }
 
-  onQuickLabelInput(ev: Event): void {
-    const v = (ev.target as HTMLInputElement).value;
-    this.quickLabel.set(v);
+  onBranchChange(value: string): void {
+    const id = value ? Number(value) : null;
+    this.branchFilter.set(id);
+    this.form.controls.propertyId.setValue(null);
+    this.form.controls.unitNumber.setValue('', { emitEvent: false });
+    this.slots.set([]);
+    this.loadProperties(id ?? undefined);
   }
 
-  addQuickSlot(): void {
-    const pid = this.form.getRawValue().propertyId;
-    const label = this.quickLabel().trim().slice(0, 50);
-    if (pid == null || !label.length || this.saving()) return;
-    this.saving.set(true);
-    this.slotsApi.create(pid, { label }).subscribe({
-      next: (row) => {
-        const withAssign: PropertyUnitSlotDto = {
-          ...row,
-          assignedToUnitId: null,
-        };
-        this.slots.update((cur) =>
-          [...cur, withAssign].sort(
-            (a, b) =>
-              a.sortOrder - b.sortOrder ||
-              a.label.localeCompare(b.label, undefined, {
-                sensitivity: 'base',
-              }),
-          ),
-        );
-        this.form.controls.propertyUnitSlotId.setValue(row.id);
-        this.quickLabel.set('');
-        this.saving.set(false);
-      },
-      error: () => this.saving.set(false),
+  private loadProperties(branchId?: number): void {
+    this.propertiesApi.listSafe(branchId).subscribe({
+      next: (ps) => this.properties.set(ps),
     });
   }
 
@@ -438,60 +351,21 @@ export class UnitFormDialogComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** Editing: lock branch + property and pull all the existing values in. */
   private hydrateFromUnit(u: UnitDto): void {
     const propertyBranchId = u.property?.branchId ?? null;
     this.branchFilter.set(propertyBranchId);
-
-    // Load the property dropdown so the selected ID resolves to a label.
     this.loadProperties(propertyBranchId ?? undefined);
     this.loadSlots(u.propertyId);
-
     this.form.patchValue({
       propertyId: u.propertyId,
-      propertyUnitSlotId: u.propertyUnitSlotId ?? null,
+      unitNumber: u.unitNumber,
       status: u.status,
       rentAmount: u.rentAmount != null ? Number(u.rentAmount) : null,
       floor: u.floor,
       bedrooms: u.bedrooms,
       bathrooms: u.bathrooms,
     });
-    // The backend's PATCH ignores propertyId changes anyway, but disabling
-    // both the branch and property selectors mirrors that constraint in UI.
-    this.syncPropertyControlState();
-  }
-
-  onBranchChange(value: string): void {
-    const id = value ? Number(value) : null;
-    this.branchFilter.set(id);
-    this.form.controls.propertyId.setValue(null);
-    this.slots.set([]);
-    this.form.controls.propertyUnitSlotId.setValue(null, { emitEvent: false });
-    this.quickLabel.set('');
-    this.loadProperties(id ?? undefined);
-  }
-
-  private loadProperties(branchId?: number): void {
-    this.propertiesApi.listSafe(branchId).subscribe({
-      next: (ps) => {
-        this.properties.set(ps);
-        this.syncPropertyControlState();
-      },
-    });
-  }
-
-  /**
-   * Only lock `propertyId` in edit mode. Never disable it during create while
-   * the list is loading — disabled controls are skipped in `form.valid`, so
-   * the Save button could incorrectly enable before a property is chosen.
-   */
-  private syncPropertyControlState(): void {
-    const c = this.form.controls.propertyId;
-    if (this.isEdit()) {
-      c.disable({ emitEvent: false });
-    } else {
-      c.enable({ emitEvent: false });
-    }
+    this.form.controls.propertyId.disable({ emitEvent: false });
   }
 
   fieldError(name: keyof typeof this.form.controls): string | null {
@@ -499,12 +373,8 @@ export class UnitFormDialogComponent implements OnInit, OnDestroy {
     if (!c.touched || c.valid) return null;
     if (c.errors?.['required']) return 'Required.';
     if (c.errors?.['min']) return `Must be ${c.errors['min'].min} or more.`;
-    if (c.errors?.['minlength']) {
-      return `Must be at least ${c.errors['minlength'].requiredLength} characters.`;
-    }
-    if (c.errors?.['maxlength']) {
-      return `Must be at most ${c.errors['maxlength'].requiredLength} characters.`;
-    }
+    if (c.errors?.['minlength']) return `At least ${c.errors['minlength'].requiredLength} characters required.`;
+    if (c.errors?.['maxlength']) return `At most ${c.errors['maxlength'].requiredLength} characters allowed.`;
     return 'Invalid value.';
   }
 
@@ -516,39 +386,57 @@ export class UnitFormDialogComponent implements OnInit, OnDestroy {
     const raw = this.form.getRawValue();
     if (raw.propertyId == null || raw.rentAmount == null) return;
 
+    const label = raw.unitNumber.trim();
+    const propertyId = raw.propertyId;
+    const rentAmount = String(raw.rentAmount);
+    const editUnitId = this.data.unit?.id;
+
+    // Reuse an existing free slot with the same label, or create one transparently.
+    const match = this.slots().find(
+      (s) =>
+        s.isActive &&
+        s.label.toLowerCase() === label.toLowerCase() &&
+        (s.assignedToUnitId == null || s.assignedToUnitId === editUnitId),
+    );
+
     this.saving.set(true);
 
-    // Backend expects rentAmount as a decimal *string* (IsNumberString).
-    // Normalize trailing zeros so 1500 -> "1500" stays valid.
-    const rentAmount = String(raw.rentAmount);
+    const save = (slotId: number) => {
+      if (this.isEdit() && this.data.unit) {
+        const payload: UpdateUnitPayload = {
+          propertyUnitSlotId: slotId,
+          status: raw.status,
+          rentAmount,
+          floor: raw.floor,
+          bedrooms: raw.bedrooms,
+          bathrooms: raw.bathrooms,
+        };
+        this.api.update(this.data.unit.id, payload).subscribe({
+          next: (u) => this.dialogRef.close(u),
+          error: () => this.saving.set(false),
+        });
+      } else {
+        const payload: CreateUnitPayload = {
+          propertyId,
+          propertyUnitSlotId: slotId,
+          status: raw.status,
+          rentAmount,
+          floor: raw.floor,
+          bedrooms: raw.bedrooms,
+          bathrooms: raw.bathrooms,
+        };
+        this.api.create(payload).subscribe({
+          next: (u) => this.dialogRef.close(u),
+          error: () => this.saving.set(false),
+        });
+      }
+    };
 
-    if (raw.propertyUnitSlotId == null) return;
-
-    if (this.isEdit() && this.data.unit) {
-      const payload: UpdateUnitPayload = {
-        propertyUnitSlotId: raw.propertyUnitSlotId,
-        status: raw.status,
-        rentAmount,
-        floor: raw.floor,
-        bedrooms: raw.bedrooms,
-        bathrooms: raw.bathrooms,
-      };
-      this.api.update(this.data.unit.id, payload).subscribe({
-        next: (u) => this.dialogRef.close(u),
-        error: () => this.saving.set(false),
-      });
+    if (match) {
+      save(match.id);
     } else {
-      const payload: CreateUnitPayload = {
-        propertyId: raw.propertyId,
-        propertyUnitSlotId: raw.propertyUnitSlotId,
-        status: raw.status,
-        rentAmount,
-        floor: raw.floor,
-        bedrooms: raw.bedrooms,
-        bathrooms: raw.bathrooms,
-      };
-      this.api.create(payload).subscribe({
-        next: (u) => this.dialogRef.close(u),
+      this.slotsApi.create(propertyId, { label }).subscribe({
+        next: (slot) => save(slot.id),
         error: () => this.saving.set(false),
       });
     }

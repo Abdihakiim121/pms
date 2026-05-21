@@ -7,9 +7,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { MaintenanceRequest } from './entities/maintenance-request.entity';
 import { Unit } from '../units/entities/unit.entity';
+import { Tenant } from '../tenants/entities/tenant.entity';
 import { JwtUserPayload } from '../../common/interfaces/jwt-user.interface';
 import { resolveEffectiveBranchScope } from '../../common/helpers/branch-scope-user.helper';
-import { MaintenanceStatus, Role } from '../../common/enums';
+import { MaintenanceStatus } from '../../common/enums';
 import { CreateMaintenanceDto } from './dto/create-maintenance.dto';
 import { UpdateMaintenanceDto } from './dto/update-maintenance.dto';
 import { ListMaintenanceQueryDto } from './dto/list-maintenance-query.dto';
@@ -21,6 +22,8 @@ export class MaintenanceService {
     private readonly mrRepo: Repository<MaintenanceRequest>,
     @InjectRepository(Unit)
     private readonly unitRepo: Repository<Unit>,
+    @InjectRepository(Tenant)
+    private readonly tenantRepo: Repository<Tenant>,
   ) {}
 
   private async assertUnitScoped(user: JwtUserPayload, unitId: number) {
@@ -70,10 +73,12 @@ export class MaintenanceService {
   async create(user: JwtUserPayload, dto: CreateMaintenanceDto) {
     const unit = await this.assertUnitScoped(user, dto.unitId);
 
-    void unit;
-
-    if ([Role.ACCOUNTANT, Role.STAFF].includes(user.role)) {
-      throw new ForbiddenException();
+    if (dto.tenantId != null) {
+      const tenant = await this.tenantRepo.findOne({ where: { id: dto.tenantId } });
+      if (!tenant || tenant.deletedAt) throw new NotFoundException('Tenant not found');
+      if (tenant.branchId !== unit.property.branchId) {
+        throw new ForbiddenException('Tenant does not belong to the same branch as the unit');
+      }
     }
 
     const mr = this.mrRepo.create({
@@ -100,10 +105,6 @@ export class MaintenanceService {
 
     await this.assertUnitScoped(user, existing.unitId);
 
-    if ([Role.ACCOUNTANT, Role.STAFF].includes(user.role)) {
-      throw new ForbiddenException();
-    }
-
     Object.assign(existing, dto);
 
     if (dto.status === MaintenanceStatus.COMPLETED && !existing.resolvedAt) {
@@ -122,10 +123,6 @@ export class MaintenanceService {
     if (!existing) throw new NotFoundException('Maintenance request not found');
 
     await this.assertUnitScoped(user, existing.unitId);
-
-    if (![Role.SUPER_ADMIN, Role.BRANCH_ADMIN, Role.PROPERTY_MANAGER].includes(user.role)) {
-      throw new ForbiddenException();
-    }
 
     await this.mrRepo.delete(id);
     return { id };

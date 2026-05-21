@@ -17,14 +17,6 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
 import { RolesService } from '../roles/roles.service';
 
-const LEGACY_BY_BUILTIN_ROLE_NAME: Record<string, Role> = {
-  SUPER_ADMIN: Role.SUPER_ADMIN,
-  BRANCH_ADMIN: Role.BRANCH_ADMIN,
-  ACCOUNTANT: Role.ACCOUNTANT,
-  PROPERTY_MANAGER: Role.PROPERTY_MANAGER,
-  STAFF: Role.STAFF,
-};
-
 @Injectable()
 export class UsersService {
   constructor(
@@ -35,10 +27,10 @@ export class UsersService {
 
   private assertNotBranchAdminOnSuperTarget(
     actor: JwtUserPayload,
-    targetRole: Role,
+    isTargetSuperAdmin: boolean,
   ) {
     if (actor.role === Role.SUPER_ADMIN) return;
-    if (targetRole === Role.SUPER_ADMIN) {
+    if (isTargetSuperAdmin) {
       throw new ForbiddenException('Cannot manage super administrator accounts');
     }
   }
@@ -67,10 +59,16 @@ export class UsersService {
 
   private async loadTarget(actor: JwtUserPayload, id: number): Promise<User> {
     const scoped = resolveEffectiveBranchScope(actor, undefined);
-    const user = await this.userRepo.findOne({ where: { id } });
+    const user = await this.userRepo.findOne({
+      where: { id },
+      relations: ['appRole'],
+    });
     if (!user) throw new NotFoundException('User not found');
 
-    this.assertNotBranchAdminOnSuperTarget(actor, user.role);
+    this.assertNotBranchAdminOnSuperTarget(
+      actor,
+      user.appRole?.isSystem && user.appRole?.name === 'SUPER_ADMIN',
+    );
 
     if (scoped !== undefined && user.branchId !== scoped) {
       throw new ForbiddenException('User outside your branch scope');
@@ -79,10 +77,7 @@ export class UsersService {
   }
 
   async findActiveById(id: number): Promise<User | null> {
-    const user = await this.userRepo.findOne({
-      where: { id },
-      relations: [],
-    });
+    const user = await this.userRepo.findOne({ where: { id } });
     if (!user || !user.isActive) return null;
     return user;
   }
@@ -116,16 +111,17 @@ export class UsersService {
     const scoped = resolveEffectiveBranchScope(actor, query.branchId);
     const qb = this.userRepo
       .createQueryBuilder('user')
+      .leftJoin('user.appRole', 'appRole')
       .select([
         'user.id',
         'user.fullName',
         'user.email',
-        'user.role',
         'user.isActive',
         'user.branchId',
         'user.roleId',
         'user.createdAt',
         'user.updatedAt',
+        'appRole.name',
       ]);
 
     if (scoped !== undefined) {
@@ -148,7 +144,22 @@ export class UsersService {
       .take(limit);
 
     const [rows, total] = await qb.getManyAndCount();
-    return { data: rows, total, page, limit };
+    return {
+      data: rows.map((r) => ({
+        id: r.id,
+        fullName: r.fullName,
+        email: r.email,
+        isActive: r.isActive,
+        branchId: r.branchId,
+        roleId: r.roleId,
+        role: r.appRole?.name?.toLowerCase() ?? 'unknown',
+        createdAt: r.createdAt,
+        updatedAt: r.updatedAt,
+      })),
+      total,
+      page,
+      limit,
+    };
   }
 
   async findOneSafe(actor: JwtUserPayload, id: number) {
@@ -169,26 +180,8 @@ export class UsersService {
       branchId = actor.branchId;
     }
 
-    let roleEnum: Role;
-    let roleEntity: RoleEntity | null = null;
-
-    if (dto.roleId != null) {
-      roleEntity = await this.rolesService.findOne(dto.roleId);
-      await this.assertAssignableRoleEntity(actor, roleEntity, branchId);
-      if (roleEntity.isSystem) {
-        roleEnum =
-          LEGACY_BY_BUILTIN_ROLE_NAME[roleEntity.name] ?? Role.STAFF;
-      } else {
-        roleEnum = Role.STAFF;
-      }
-    } else if (dto.role != null) {
-      roleEnum = dto.role;
-      if (roleEnum === Role.SUPER_ADMIN && actor.role !== Role.SUPER_ADMIN) {
-        throw new ForbiddenException('Cannot create super administrator accounts');
-      }
-    } else {
-      throw new ConflictException('Provide roleId or role for new users');
-    }
+    const roleEntity = await this.rolesService.findOne(dto.roleId);
+    await this.assertAssignableRoleEntity(actor, roleEntity, branchId);
 
     const hashed = await bcrypt.hash(dto.password, 10);
 
@@ -197,21 +190,14 @@ export class UsersService {
         fullName: dto.fullName.trim(),
         email,
         password: hashed,
-        role: roleEnum,
         branchId,
         isActive: true,
         hashedRefreshToken: null,
+        roleId: roleEntity.id,
       }),
     );
 
-    if (dto.roleId != null) {
-      saved = await this.rolesService.assignRoleToUser(saved.id, dto.roleId);
-    } else {
-      const rid = await this.rolesService.getBuiltInRoleId(roleEnum);
-      if (rid !== null) {
-        saved = await this.rolesService.assignRoleToUser(saved.id, rid);
-      }
-    }
+    saved = await this.rolesService.assignRoleToUser(saved.id, dto.roleId);
 
     return this.sanitize(saved);
   }
@@ -228,8 +214,11 @@ export class UsersService {
       nextBranch = dto.branchId;
     }
 
+    const isTargetSuperAdmin =
+      user.appRole?.isSystem && user.appRole?.name === 'SUPER_ADMIN';
+
     if (dto.isActive === false) {
-      if (user.role === Role.SUPER_ADMIN) {
+      if (isTargetSuperAdmin) {
         if (actor.role !== Role.SUPER_ADMIN || user.id === actor.sub) {
           throw new ForbiddenException(
             'Cannot deactivate this super administrator account',
@@ -260,24 +249,8 @@ export class UsersService {
 
     if (dto.roleId !== undefined) {
       const roleEntity = await this.rolesService.findOne(dto.roleId);
-      await this.assertAssignableRoleEntity(
-        actor,
-        roleEntity,
-        user.branchId ?? null,
-      );
+      await this.assertAssignableRoleEntity(actor, roleEntity, user.branchId ?? null);
       Object.assign(user, await this.rolesService.assignRoleToUser(user.id, dto.roleId));
-    } else if (dto.role !== undefined) {
-      if (
-        dto.role === Role.SUPER_ADMIN &&
-        actor.role !== Role.SUPER_ADMIN
-      ) {
-        throw new ForbiddenException('Cannot assign super administrator role');
-      }
-      user.role = dto.role;
-      await this.userRepo.save(user);
-      const rid = await this.rolesService.getBuiltInRoleId(dto.role);
-      if (rid !== null)
-        Object.assign(user, await this.rolesService.assignRoleToUser(user.id, rid));
     }
 
     if (pwdChanged || dto.isActive === false) {
@@ -291,7 +264,9 @@ export class UsersService {
 
   async remove(actor: JwtUserPayload, id: number) {
     const user = await this.loadTarget(actor, id);
-    if (user.role === Role.SUPER_ADMIN) {
+    const isTargetSuperAdmin =
+      user.appRole?.isSystem && user.appRole?.name === 'SUPER_ADMIN';
+    if (isTargetSuperAdmin) {
       if (actor.role !== Role.SUPER_ADMIN || user.id === actor.sub) {
         throw new ForbiddenException(
           'Cannot deactivate this super administrator account',

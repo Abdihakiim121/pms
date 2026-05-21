@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -50,7 +49,6 @@ type StatusFilter = 'all' | LeaseStatus;
   selector: 'app-leases-page',
   standalone: true,
   imports: [
-    CommonModule,
     ReactiveFormsModule,
     LucideAngularModule,
     UiPageHeaderComponent,

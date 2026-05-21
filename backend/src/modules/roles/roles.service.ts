@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, IsNull, Repository } from 'typeorm';
+import { DataSource, IsNull, Repository } from 'typeorm';
 import { Role as RoleEntity } from './entities/role.entity';
 import { RolePermission } from './entities/role-permission.entity';
 import { User } from '../users/entities/user.entity';
@@ -78,46 +78,23 @@ export class RolesService {
       void desiredSet;
     }
 
-    await this.backfillUserRoleIds();
-  }
-
-  /** Map legacy `users.role` enum onto `users.roleId` where empty. */
-  private async backfillUserRoleIds(): Promise<void> {
-    const users = await this.userRepo.find({
-      where: { roleId: IsNull() },
-    });
-    if (!users.length) return;
-
-    const builtIns = await this.rolesRepo.find({ where: { isSystem: true } });
-    const byName = new Map(builtIns.map((r) => [r.name, r]));
-
-    for (const u of users) {
-      const target = byName.get(BUILT_IN_ROLE_NAMES[u.role]);
-      if (target) {
-        u.roleId = target.id;
-        await this.userRepo.save(u);
-      }
-    }
   }
 
   // ---------------------------------------------------------------------------
   // Permission resolution used at login.
   // ---------------------------------------------------------------------------
   async resolvePermissionsForUser(user: User): Promise<Permission[]> {
-    // Hard rule: SUPER_ADMIN always wildcard, regardless of DB state.
-    if (user.role === RoleEnum.SUPER_ADMIN) {
-      return [Permission.WILDCARD];
-    }
+    const rows = await this.rolePermRepo.find({ where: { roleId: user.roleId } });
+    return rows.map((r) => r.permissionKey as Permission);
+  }
 
-    if (user.roleId) {
-      const rows = await this.rolePermRepo.find({
-        where: { roleId: user.roleId },
-      });
-      return rows.map((r) => r.permissionKey as Permission);
-    }
-
-    // Legacy fallback: user hasn't been migrated to a DB role yet.
-    return ROLE_PERMISSIONS[user.role] ?? [];
+  /** Derive the legacy Role enum value for a given roleId (for JWT embedding). */
+  async getRoleEnumForRoleId(roleId: number): Promise<RoleEnum | null> {
+    const role = await this.rolesRepo.findOne({ where: { id: roleId } });
+    if (!role) return null;
+    const entry = (Object.entries(BUILT_IN_ROLE_NAMES) as [RoleEnum, string][])
+      .find(([, name]) => name === role.name);
+    return entry?.[0] ?? null;
   }
 
   // ---------------------------------------------------------------------------
@@ -269,15 +246,6 @@ export class RolesService {
 
     const role = await this.findOne(roleId);
 
-    // Preserve the legacy enum column for built-ins so existing branch-scope
-    // logic keeps working. Custom roles are stored only via roleId.
-    if (role.isSystem) {
-      const matching = (Object.entries(BUILT_IN_ROLE_NAMES) as [
-        RoleEnum,
-        string,
-      ][]).find(([, name]) => name === role.name);
-      if (matching) user.role = matching[0];
-    }
     user.roleId = role.id;
     await this.userRepo.save(user);
     return user;
@@ -287,9 +255,31 @@ export class RolesService {
   // Permission catalogue (for admin UI).
   // ---------------------------------------------------------------------------
   catalogue(): { key: Permission; label: string }[] {
-    return (Object.values(Permission) as Permission[]).map((key) => ({
-      key,
-      label: key,
-    }));
+    const labels: Record<Permission, string> = {
+      [Permission.WILDCARD]: 'Super admin (all access)',
+      [Permission.BRANCHES_READ]: 'View branches',
+      [Permission.BRANCHES_WRITE]: 'Manage branches',
+      [Permission.PROPERTIES_READ]: 'View properties',
+      [Permission.PROPERTIES_WRITE]: 'Manage properties',
+      [Permission.UNITS_READ]: 'View units',
+      [Permission.UNITS_WRITE]: 'Manage units',
+      [Permission.TENANTS_READ]: 'View tenants',
+      [Permission.TENANTS_WRITE]: 'Manage tenants',
+      [Permission.LEASES_READ]: 'View leases',
+      [Permission.LEASES_WRITE]: 'Manage leases',
+      [Permission.PAYMENTS_READ]: 'View payments',
+      [Permission.PAYMENTS_WRITE]: 'Record payments',
+      [Permission.MAINTENANCE_READ]: 'View maintenance requests',
+      [Permission.MAINTENANCE_WRITE]: 'Manage maintenance requests',
+      [Permission.REPORTS_READ]: 'View reports',
+      [Permission.USERS_READ]: 'View users',
+      [Permission.USERS_WRITE]: 'Manage users',
+      [Permission.NOTIFICATIONS_READ]: 'View notifications',
+      [Permission.NOTIFICATIONS_WRITE]: 'Send notifications',
+      [Permission.ROLES_MANAGE]: 'Manage roles & permissions',
+    };
+    return (Object.values(Permission) as Permission[])
+      .filter((key) => key !== Permission.WILDCARD)
+      .map((key) => ({ key, label: labels[key] }));
   }
 }

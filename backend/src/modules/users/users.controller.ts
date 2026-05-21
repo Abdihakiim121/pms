@@ -10,23 +10,17 @@ import {
   Patch,
   Post,
   Query,
-  UseGuards,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import type { JwtUserPayload } from '../../common/interfaces/jwt-user.interface';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
-import { Permission, Role } from '../../common/enums';
+import { Permission } from '../../common/enums';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
 
 @Controller('users')
-@UseGuards(RolesGuard, PermissionsGuard)
-@Roles(Role.SUPER_ADMIN, Role.BRANCH_ADMIN)
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 

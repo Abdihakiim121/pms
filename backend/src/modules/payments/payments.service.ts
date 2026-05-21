@@ -11,7 +11,7 @@ import { Payment } from './entities/payment.entity';
 import { PaymentSchedule } from '../leases/entities/lease.entity';
 import { JwtUserPayload } from '../../common/interfaces/jwt-user.interface';
 import { resolveEffectiveBranchScope } from '../../common/helpers/branch-scope-user.helper';
-import { PaymentScheduleStatus, Role } from '../../common/enums';
+import { PaymentScheduleStatus } from '../../common/enums';
 import { RecordPaymentDto } from './dto/record-payment.dto';
 import { ListPaymentsQueryDto } from './dto/list-payments-query.dto';
 import { ReceiptPdfService } from './receipt/pdf.service';
@@ -89,17 +89,6 @@ export class PaymentsService {
   }
 
   async recordPayment(actor: JwtUserPayload, dto: RecordPaymentDto) {
-    const allowedRecordRoles: Role[] = [
-      Role.SUPER_ADMIN,
-      Role.BRANCH_ADMIN,
-      Role.ACCOUNTANT,
-      Role.STAFF,
-      Role.PROPERTY_MANAGER,
-    ];
-    if (!allowedRecordRoles.includes(actor.role)) {
-      throw new ForbiddenException();
-    }
-
     const amount = Number(dto.amount);
     if (!Number.isFinite(amount) || amount <= 0) {
       throw new BadRequestException('Invalid amount');
@@ -208,12 +197,7 @@ export class PaymentsService {
 
   async receiptPdf(user: JwtUserPayload, id: number) {
     const payment = await this.findPaymentScoped(user, id);
-    const schedule = await this.scheduleRepo.findOne({
-      where: { id: payment.scheduleId },
-    });
-    if (!schedule) throw new NotFoundException('Schedule missing');
-
-    return this.pdfService.buildReceiptBuffer(payment, schedule);
+    return this.pdfService.buildReceiptBuffer(payment, payment.schedule);
   }
 
   async getOverdueByBranch(user: JwtUserPayload, branchId?: number) {

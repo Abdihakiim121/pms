@@ -11,13 +11,9 @@ import {
   Post,
   Put,
   Query,
-  UseGuards,
 } from '@nestjs/common';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
-import { Permission, Role } from '../../common/enums';
+import { Permission } from '../../common/enums';
 import { RolesService } from './roles.service';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
@@ -25,8 +21,6 @@ import { SetPermissionsDto } from './dto/set-permissions.dto';
 import { AssignRoleDto } from './dto/assign-role.dto';
 
 @Controller('roles')
-@UseGuards(RolesGuard, PermissionsGuard)
-@Roles(Role.SUPER_ADMIN, Role.BRANCH_ADMIN)
 @RequirePermission(Permission.ROLES_MANAGE)
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}

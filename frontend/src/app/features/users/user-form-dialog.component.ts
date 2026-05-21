@@ -7,7 +7,6 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import {
   NonNullableFormBuilder,
   ReactiveFormsModule,
@@ -44,7 +43,6 @@ export interface UserFormDialogData {
   selector: 'app-user-form-dialog',
   standalone: true,
   imports: [
-    CommonModule,
     ReactiveFormsModule,
     UiDialogComponent,
     UiButtonComponent,
@@ -265,7 +263,6 @@ export class UserFormDialogComponent implements OnInit {
       };
       if (this.canPickBranch()) payload.branchId = raw.branchId ?? null;
       if (raw.password) payload.password = raw.password;
-      if (baseRole?.isSystem) payload.role = baseRole.name.toLowerCase();
 
       this.run(this.usersApi.update(this.data.user.id, payload));
     } else {
@@ -273,10 +270,9 @@ export class UserFormDialogComponent implements OnInit {
         fullName: raw.fullName.trim(),
         email: raw.email.trim().toLowerCase(),
         password: raw.password,
-        roleId: raw.roleId ?? undefined,
+        roleId: raw.roleId!,
       };
       if (this.canPickBranch()) payload.branchId = raw.branchId ?? null;
-      if (baseRole?.isSystem) payload.role = baseRole.name.toLowerCase();
 
       this.run(this.usersApi.create(payload));
     }

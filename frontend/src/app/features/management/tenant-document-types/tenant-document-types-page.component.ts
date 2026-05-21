@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -33,7 +32,6 @@ import { TenantDocumentTypeFormDialogComponent } from './tenant-document-type-fo
   selector: 'app-tenant-document-types-page',
   standalone: true,
   imports: [
-    CommonModule,
     LucideAngularModule,
     UiPageHeaderComponent,
     UiButtonComponent,

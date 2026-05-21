@@ -3,30 +3,18 @@ import {
   Get,
   ParseIntPipe,
   Query,
-  UseGuards,
 } from '@nestjs/common';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
+import { ReportsService } from './reports.service';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtUserPayload } from '../../common/interfaces/jwt-user.interface';
-import { ReportsService } from './reports.service';
-import { Permission, Role } from '../../common/enums';
+import { Permission } from '../../common/enums';
 
 @Controller('reports')
-@UseGuards(RolesGuard, PermissionsGuard)
+@RequirePermission(Permission.REPORTS_READ)
 export class ReportsController {
   constructor(private readonly reports: ReportsService) {}
 
-  @Roles(
-    Role.SUPER_ADMIN,
-    Role.BRANCH_ADMIN,
-    Role.ACCOUNTANT,
-    Role.PROPERTY_MANAGER,
-    Role.STAFF,
-  )
-  @RequirePermission(Permission.REPORTS_READ)
   @Get('dashboard')
   dashboard(
     @CurrentUser() user: JwtUserPayload,
@@ -35,14 +23,6 @@ export class ReportsController {
     return this.reports.dashboard(user, branchId);
   }
 
-  @Roles(
-    Role.SUPER_ADMIN,
-    Role.BRANCH_ADMIN,
-    Role.ACCOUNTANT,
-    Role.PROPERTY_MANAGER,
-    Role.STAFF,
-  )
-  @RequirePermission(Permission.REPORTS_READ)
   @Get('revenue')
   revenue(
     @CurrentUser() user: JwtUserPayload,
@@ -52,14 +32,6 @@ export class ReportsController {
     return this.reports.revenue(user, branchId, year);
   }
 
-  @Roles(
-    Role.SUPER_ADMIN,
-    Role.BRANCH_ADMIN,
-    Role.ACCOUNTANT,
-    Role.PROPERTY_MANAGER,
-    Role.STAFF,
-  )
-  @RequirePermission(Permission.REPORTS_READ)
   @Get('occupancy')
   occupancy(
     @CurrentUser() user: JwtUserPayload,
@@ -70,14 +42,6 @@ export class ReportsController {
     return this.reports.occupancy(user, branchId, propertyId);
   }
 
-  @Roles(
-    Role.SUPER_ADMIN,
-    Role.BRANCH_ADMIN,
-    Role.ACCOUNTANT,
-    Role.PROPERTY_MANAGER,
-    Role.STAFF,
-  )
-  @RequirePermission(Permission.REPORTS_READ)
   @Get('overdue')
   overdue(
     @CurrentUser() user: JwtUserPayload,
@@ -86,14 +50,6 @@ export class ReportsController {
     return this.reports.overdue(user, branchId);
   }
 
-  @Roles(
-    Role.SUPER_ADMIN,
-    Role.BRANCH_ADMIN,
-    Role.ACCOUNTANT,
-    Role.PROPERTY_MANAGER,
-    Role.STAFF,
-  )
-  @RequirePermission(Permission.REPORTS_READ)
   @Get('history')
   history(
     @CurrentUser() user: JwtUserPayload,

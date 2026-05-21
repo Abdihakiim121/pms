@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -39,7 +38,6 @@ export interface BranchFormDialogData {
   selector: 'app-branch-form-dialog',
   standalone: true,
   imports: [
-    CommonModule,
     ReactiveFormsModule,
     UiDialogComponent,
     UiButtonComponent,

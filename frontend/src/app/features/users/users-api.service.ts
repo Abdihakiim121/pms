@@ -1,28 +1,17 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { map, type Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import type { ApiEnvelope } from '../../core/models/api-response.model';
+import type { ApiEnvelope, PagedResponse } from '../../core/models/api-response.model';
 import type { AuthUserSummary } from '../../core/models/auth-user.model';
-
-export interface UsersListResponse {
-  statusCode: number;
-  message?: string;
-  data: AuthUserSummary[];
-  total: number;
-  page: number;
-  limit: number;
-}
 
 export interface CreateUserPayload {
   fullName: string;
   email: string;
   password: string;
   branchId?: number | null;
-  roleId?: number | null;
-  role?: string;
+  roleId: number;
 }
 
 export interface UpdateUserPayload {
@@ -30,8 +19,7 @@ export interface UpdateUserPayload {
   email?: string;
   password?: string;
   branchId?: number | null;
-  roleId?: number | null;
-  role?: string;
+  roleId?: number;
   isActive?: boolean;
 }
 
@@ -45,7 +33,7 @@ export class UsersApiService {
     limit = 10,
     search?: string,
     isActive?: boolean,
-  ): Observable<UsersListResponse> {
+  ): Observable<PagedResponse<AuthUserSummary>> {
     let params = new HttpParams()
       .set('page', String(page))
       .set('limit', String(limit));
@@ -53,7 +41,7 @@ export class UsersApiService {
     if (isActive !== undefined) {
       params = params.set('isActive', String(isActive));
     }
-    return this.http.get<UsersListResponse>(this.base, { params });
+    return this.http.get<PagedResponse<AuthUserSummary>>(this.base, { params });
   }
 
   getById(id: number): Observable<AuthUserSummary> {

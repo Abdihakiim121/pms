@@ -24,7 +24,6 @@ import { EVENT_LEASE_CREATED } from '../../common/constants/events.const';
 import {
   LeaseStatus,
   PaymentScheduleStatus,
-  Role,
   UnitStatus,
 } from '../../common/enums';
 
@@ -110,10 +109,6 @@ export class LeasesService {
   }
 
   async create(user: JwtUserPayload, dto: CreateLeaseDto) {
-    if ([Role.ACCOUNTANT, Role.STAFF].includes(user.role)) {
-      throw new ForbiddenException();
-    }
-
     if (compareDateOnlyUtc(dto.startDate, dto.endDate) > 0) {
       throw new BadRequestException('endDate must be on or after startDate');
     }
@@ -224,10 +219,6 @@ export class LeasesService {
   }
 
   async terminate(user: JwtUserPayload, leaseId: number) {
-    if ([Role.ACCOUNTANT, Role.STAFF].includes(user.role)) {
-      throw new ForbiddenException();
-    }
-
     const lease = await this.leaseRepo.findOne({
       where: { id: leaseId },
       relations: ['unit', 'tenant'],

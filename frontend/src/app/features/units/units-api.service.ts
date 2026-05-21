@@ -1,10 +1,9 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { map, type Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import type { ApiEnvelope } from '../../core/models/api-response.model';
+import type { ApiEnvelope, PagedResponse } from '../../core/models/api-response.model';
 import type { PropertyDto } from '../properties/properties-api.service';
 
 export type UnitStatus = 'VACANT' | 'OCCUPIED' | 'RESERVED' | 'MAINTENANCE';
@@ -55,15 +54,6 @@ export interface UnitDto {
   updatedAt?: string;
 }
 
-export interface UnitsListResponse {
-  statusCode: number;
-  message?: string;
-  data: UnitDto[];
-  total: number;
-  page: number;
-  limit: number;
-}
-
 export interface CreateUnitPayload {
   propertyId: number;
   propertyUnitSlotId: number;
@@ -88,14 +78,14 @@ export class UnitsApiService {
     branchId?: number,
     propertyId?: number,
     status?: UnitStatus,
-  ): Observable<UnitsListResponse> {
+  ): Observable<PagedResponse<UnitDto>> {
     let params = new HttpParams()
       .set('page', String(page))
       .set('limit', String(limit));
     if (branchId != null) params = params.set('branchId', String(branchId));
     if (propertyId != null) params = params.set('propertyId', String(propertyId));
     if (status) params = params.set('status', status);
-    return this.http.get<UnitsListResponse>(this.base, { params });
+    return this.http.get<PagedResponse<UnitDto>>(this.base, { params });
   }
 
   getById(id: number): Observable<UnitDto> {

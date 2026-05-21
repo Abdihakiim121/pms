@@ -11,10 +11,8 @@ import {
 import { Exclude as ClassExclude } from 'class-transformer';
 import { Branch } from '../../branches/entities/branch.entity';
 import { Role as RoleEntity } from '../../roles/entities/role.entity';
-import { Role } from '../../../common/enums';
 
 @Entity('users')
-@Index(['role'])
 @Index(['branchId'])
 @Index(['roleId'])
 export class User {
@@ -31,9 +29,6 @@ export class User {
   @ClassExclude()
   password: string;
 
-  @Column({ type: 'enum', enum: Role })
-  role: Role;
-
   @Column({ default: true })
   isActive: boolean;
 
@@ -44,17 +39,13 @@ export class User {
   @JoinColumn({ name: 'branchId' })
   branch: Branch | null;
 
-  /**
-   * FK to the dynamic `roles` table. Nullable for legacy users until they are
-   * backfilled at boot. Token issuance resolves permissions via this when set,
-   * and falls back to the static ROLE_PERMISSIONS map otherwise.
-   */
-  @Column({ type: 'int', nullable: true })
-  roleId: number | null;
+  /** FK to the dynamic `roles` table. Required; all users must have a role. */
+  @Column({ type: 'int', nullable: false })
+  roleId: number;
 
-  @ManyToOne(() => RoleEntity, { nullable: true, onDelete: 'SET NULL' })
+  @ManyToOne(() => RoleEntity, { nullable: false, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'roleId' })
-  appRole: RoleEntity | null;
+  appRole: RoleEntity;
 
   @Column({ type: 'varchar', length: 255, nullable: true })
   @ClassExclude()

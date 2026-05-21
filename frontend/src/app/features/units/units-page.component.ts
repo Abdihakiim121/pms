@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -58,7 +57,6 @@ type PropertyFilter = 'all' | number;
   selector: 'app-units-page',
   standalone: true,
   imports: [
-    CommonModule,
     ReactiveFormsModule,
     LucideAngularModule,
     UiPageHeaderComponent,

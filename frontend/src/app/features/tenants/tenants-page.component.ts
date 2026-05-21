@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -51,7 +50,6 @@ import { TenantDocumentsDialogComponent } from './tenant-documents-dialog.compon
   selector: 'app-tenants-page',
   standalone: true,
   imports: [
-    CommonModule,
     ReactiveFormsModule,
     LucideAngularModule,
     UiPageHeaderComponent,

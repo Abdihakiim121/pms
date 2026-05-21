@@ -11,7 +11,7 @@ import { RolesService } from '../roles/roles.service';
 import { LoginDto } from './dto/login.dto';
 import { JwtPayload } from '../../common/interfaces/jwt-payload.interface';
 import type { JwtUserPayload } from '../../common/interfaces/jwt-user.interface';
-import { Permission, Role } from '../../common/enums';
+import { Permission } from '../../common/enums';
 import { User } from '../users/entities/user.entity';
 
 @Injectable()
@@ -62,6 +62,7 @@ export class AuthService {
     }
     return {
       ...this.usersService.sanitize(row),
+      role: actor.role,
       permissions: actor.permissions,
     };
   }
@@ -110,13 +111,15 @@ export class AuthService {
   }
 
   private async issueTokens(user: User) {
-    const permissions: Permission[] =
-      await this.rolesService.resolvePermissionsForUser(user);
+    const [permissions, roleEnum] = await Promise.all([
+      this.rolesService.resolvePermissionsForUser(user),
+      this.rolesService.getRoleEnumForRoleId(user.roleId),
+    ]);
 
     const accessPayload: JwtPayload = {
       sub: user.id,
       email: user.email,
-      role: user.role,
+      role: roleEnum!,
       branchId: user.branchId ?? null,
       fullName: user.fullName,
       permissions,
@@ -158,9 +161,7 @@ export class AuthService {
     ).toLowerCase();
 
     const existing = await this.usersService.findByEmailWithPassword(email);
-    if (existing) {
-      return;
-    }
+    if (existing) return;
 
     const password = process.env.SEED_SUPER_ADMIN_PASSWORD ?? 'ChangeMeNow!1';
     if (password === 'ChangeMeNow!1' && process.env.NODE_ENV === 'production') {
@@ -169,25 +170,22 @@ export class AuthService {
       );
     }
 
+    // RolesModule.onModuleInit runs before AuthModule.onModuleInit, so the
+    // built-in SUPER_ADMIN role is guaranteed to exist here.
+    const roles = await this.rolesService.list();
+    const sa = roles.find((r) => r.isSystem && r.name === 'SUPER_ADMIN');
+    if (!sa) throw new Error('SUPER_ADMIN built-in role not found — ensure RolesModule initialises first');
+
     const hashed = await bcrypt.hash(password, 10);
     const saved = await this.usersService.save({
       email,
       password: hashed,
       fullName: process.env.SEED_SUPER_ADMIN_NAME ?? 'Super Administrator',
-      role: Role.SUPER_ADMIN,
       isActive: true,
       branchId: null,
+      roleId: sa.id,
     });
 
-    // Best-effort: link the new user to the built-in SUPER_ADMIN role if it
-    // already exists (it normally does, since RolesModule.onModuleInit runs
-    // before AuthModule.onModuleInit).
-    try {
-      const roles = await this.rolesService.list();
-      const sa = roles.find((r) => r.isSystem && r.name === 'SUPER_ADMIN');
-      if (sa) await this.rolesService.assignRoleToUser(saved.id, sa.id);
-    } catch {
-      // ignore — backfill on next boot will resolve it
-    }
+    await this.rolesService.assignRoleToUser(saved.id, sa.id);
   }
 }

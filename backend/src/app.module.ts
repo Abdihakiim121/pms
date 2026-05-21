@@ -14,8 +14,7 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { TransformResponseInterceptor } from './common/interceptors/transform-response.interceptor';
 import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
-import { RolesGuard } from './common/guards/roles.guard';
-import { PermissionsGuard } from './common/guards/permissions.guard';
+import { PermissionGuard } from './common/guards/permission.guard';
 
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
@@ -65,8 +64,7 @@ import { TenantDocumentTypesModule } from './modules/tenant-document-types/tenan
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
-    RolesGuard,
-    PermissionsGuard,
+    { provide: APP_GUARD, useClass: PermissionGuard },
     { provide: APP_FILTER, useClass: HttpExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: AuditLogInterceptor },
     { provide: APP_INTERCEPTOR, useClass: TransformResponseInterceptor },

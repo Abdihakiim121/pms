@@ -239,6 +239,12 @@ export class UnitsService {
     if (!unit) throw new NotFoundException('Unit not found');
     await this.ensurePropertyScoped(user, unit.propertyId);
 
+    if (unit.currentLeaseId !== null) {
+      throw new BadRequestException(
+        'Cannot delete unit: terminate the active lease first',
+      );
+    }
+
     await this.unitRepo.delete(id);
     return { id };
   }

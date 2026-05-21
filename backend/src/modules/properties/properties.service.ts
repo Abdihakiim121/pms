@@ -1,11 +1,13 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 import { Property } from './entities/property.entity';
+import { Unit } from '../units/entities/unit.entity';
 import { CreatePropertyDto } from './dto/create-property.dto';
 import { UpdatePropertyDto } from './dto/update-property.dto';
 import { ListPropertiesQueryDto } from './dto/list-properties-query.dto';
@@ -18,6 +20,8 @@ export class PropertiesService {
   constructor(
     @InjectRepository(Property)
     private readonly propertyRepo: Repository<Property>,
+    @InjectRepository(Unit)
+    private readonly unitRepo: Repository<Unit>,
   ) {}
 
   private assertBranchMatchesUser(user: JwtUserPayload, branchId: number) {
@@ -117,6 +121,15 @@ export class PropertiesService {
     const existing = await this.propertyRepo.findOne({ where: { id } });
     if (!existing || existing.deletedAt) throw new NotFoundException();
     this.assertBranchMatchesUser(user, existing.branchId);
+
+    const hasActiveLease = await this.unitRepo.exist({
+      where: { propertyId: id, currentLeaseId: Not(IsNull()) },
+    });
+    if (hasActiveLease) {
+      throw new BadRequestException(
+        'Cannot delete property: terminate all active leases first',
+      );
+    }
 
     await this.propertyRepo.softRemove(existing);
     return { id };

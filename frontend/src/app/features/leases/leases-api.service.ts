@@ -1,10 +1,9 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { map, type Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import type { ApiEnvelope } from '../../core/models/api-response.model';
+import type { ApiEnvelope, PagedResponse } from '../../core/models/api-response.model';
 import type { TenantDto } from '../tenants/tenants-api.service';
 import type { UnitDto } from '../units/units-api.service';
 
@@ -33,15 +32,6 @@ export interface LeaseDto {
   updatedAt?: string;
 }
 
-export interface LeasesListResponse {
-  statusCode: number;
-  message?: string;
-  data: LeaseDto[];
-  total: number;
-  page: number;
-  limit: number;
-}
-
 export interface CreateLeasePayload {
   tenantId: number;
   unitId: number;
@@ -63,13 +53,13 @@ export class LeasesApiService {
     limit = 10,
     branchId?: number,
     status?: LeaseStatus,
-  ): Observable<LeasesListResponse> {
+  ): Observable<PagedResponse<LeaseDto>> {
     let params = new HttpParams()
       .set('page', String(page))
       .set('limit', String(limit));
     if (branchId != null) params = params.set('branchId', String(branchId));
     if (status) params = params.set('status', status);
-    return this.http.get<LeasesListResponse>(this.base, { params });
+    return this.http.get<PagedResponse<LeaseDto>>(this.base, { params });
   }
 
   getById(id: number): Observable<LeaseDto> {

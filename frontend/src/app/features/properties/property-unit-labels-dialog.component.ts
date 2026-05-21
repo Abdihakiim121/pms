@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,11 +7,9 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import {
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { startWith } from 'rxjs';
 import { LucideAngularModule, Pencil, RotateCw, Tags, Trash2 } from 'lucide-angular';
 
 import { AuthService } from '../../core/auth/auth.service';
@@ -32,6 +29,7 @@ import { UiEmptyComponent } from '../../ui/empty/ui-empty.component';
 import { UiToastService } from '../../ui/toast/ui-toast.service';
 
 import type { PropertyDto } from './properties-api.service';
+import { parseUnitLabels } from '../units/parse-unit-labels';
 import {
   PropertyUnitSlotsApiService,
   type PropertyUnitSlotDto,
@@ -45,7 +43,6 @@ export interface PropertyUnitLabelsDialogData {
   selector: 'app-property-unit-labels-dialog',
   standalone: true,
   imports: [
-    CommonModule,
     ReactiveFormsModule,
     LucideAngularModule,
     UiDialogComponent,
@@ -58,11 +55,11 @@ export interface PropertyUnitLabelsDialogData {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ui-dialog
-      [title]="'Unit labels · ' + data.property.name"
+      [title]="'Unit numbers · ' + data.property.name"
       [subtitle]="
         canEdit()
-          ? 'Define how units are named on this property (e.g. A1, B2). Inactive labels stay in the list but are hidden when assigning new units.'
-          : 'Labels defined for this property. Ask a property manager to add or change them.'
+          ? 'List the unit numbers for this building (e.g. 101, A2, Penthouse). When you add a unit, you pick from this list.'
+          : 'Unit numbers configured for this property.'
       "
       (dismiss)="close()"
     >
@@ -81,52 +78,36 @@ export interface PropertyUnitLabelsDialogData {
 
       @if (canEdit()) {
         <div class="add-panel">
-          <form class="add-row" (ngSubmit)="submitSingleAdd()" novalidate>
-            <ui-form-field label="New label" [error]="addFieldError()">
-              <input
-                type="text"
-                [formControl]="addSingleControl"
-                placeholder="e.g. C4, Penthouse"
-                maxlength="50"
-                autocomplete="off"
-                [disabled]="mutating()"
-              />
-            </ui-form-field>
+          <ui-form-field
+            label="Add unit numbers"
+            hint="One per line, or separate with commas. Names you already added are skipped."
+          >
+            <textarea
+              rows="4"
+              [formControl]="addControl"
+              placeholder="101&#10;102&#10;201, 202"
+              [disabled]="mutating()"
+            ></textarea>
+          </ui-form-field>
+          <div class="add-actions">
+            <span class="add-preview">
+              @if (parsedLabels().length) {
+                {{ parsedLabels().length }} to add
+              } @else {
+                Type names above
+              }
+            </span>
             <button
               ui-button
               variant="primary"
-              type="submit"
-              [disabled]="
-                mutating() || addSingleControl.invalid || !(addSingleControl.value || '').trim()
-              "
+              type="button"
+              (click)="addUnitNumbers()"
+              [disabled]="mutating() || !parsedLabels().length"
             >
               @if (mutating()) {
                 <ui-spinner [size]="16" />
               }
               Add
-            </button>
-          </form>
-
-          <ui-form-field
-            label="Bulk add (one label per line)"
-            hint="Duplicates and labels that already exist are skipped."
-          >
-            <textarea
-              rows="4"
-              [formControl]="bulkControl"
-              placeholder="A1&#10;A2&#10;B1"
-              [disabled]="mutating()"
-            ></textarea>
-          </ui-form-field>
-          <div class="bulk-actions">
-            <button
-              ui-button
-              variant="secondary"
-              type="button"
-              (click)="bulkAdd()"
-              [disabled]="mutating() || !bulkLines().length"
-            >
-              Create missing labels
             </button>
           </div>
         </div>
@@ -136,10 +117,9 @@ export interface PropertyUnitLabelsDialogData {
         <table>
           <thead>
             <tr>
-              <th>Label</th>
-              <th class="narrow">Order</th>
-              <th class="narrow">Active</th>
-              <th>Assignment</th>
+              <th>Unit number</th>
+              <th class="narrow">Visible</th>
+              <th>Status</th>
               @if (canEdit()) {
                 <th class="actions-col">Actions</th>
               }
@@ -148,7 +128,7 @@ export interface PropertyUnitLabelsDialogData {
           <tbody>
             @if (loading()) {
               <tr>
-                <td [attr.colspan]="canEdit() ? 5 : 4">
+                <td [attr.colspan]="canEdit() ? 4 : 3">
                   <div class="loading-row">
                     <ui-spinner [size]="20" />
                     Loading…
@@ -157,14 +137,14 @@ export interface PropertyUnitLabelsDialogData {
               </tr>
             } @else if (slots().length === 0) {
               <tr>
-                <td [attr.colspan]="canEdit() ? 5 : 4">
+                <td [attr.colspan]="canEdit() ? 4 : 3">
                   <ui-empty
                     [icon]="iconTags"
-                    title="No labels yet"
+                    title="No unit numbers yet"
                     [description]="
                       canEdit()
-                        ? 'Add a label above, or use bulk add to paste a block list.'
-                        : 'No labels have been configured for this property.'
+                        ? 'Add numbers in the box above — for example 101, 102, 201 on separate lines.'
+                        : 'No unit numbers have been set up for this property.'
                     "
                   />
                 </td>
@@ -209,28 +189,18 @@ export interface PropertyUnitLabelsDialogData {
                   </td>
                   <td class="narrow">
                     <input
-                      class="num-input"
-                      type="number"
-                      [value]="s.sortOrder"
-                      (change)="onSortChange(s, $event)"
-                      [disabled]="mutating() || !canEdit()"
-                      step="1"
-                    />
-                  </td>
-                  <td class="narrow">
-                    <input
                       type="checkbox"
                       [checked]="s.isActive"
                       (change)="onToggleActive(s, $any($event.target).checked)"
                       [disabled]="mutating() || !canEdit()"
-                      [attr.aria-label]="'Active: ' + s.label"
+                      [attr.aria-label]="'Visible when adding units: ' + s.label"
                     />
                   </td>
                   <td>
                     @if (s.assignedToUnitId != null) {
-                      <ui-badge tone="neutral">Unit #{{ s.assignedToUnitId }}</ui-badge>
+                      <ui-badge tone="neutral">In use · Unit #{{ s.assignedToUnitId }}</ui-badge>
                     } @else {
-                      <ui-badge tone="success">Free</ui-badge>
+                      <ui-badge tone="success">Available</ui-badge>
                     }
                   </td>
                   @if (canEdit()) {
@@ -243,7 +213,7 @@ export interface PropertyUnitLabelsDialogData {
                           type="button"
                           (click)="startEdit(s)"
                           [disabled]="mutating()"
-                          aria-label="Rename label"
+                          aria-label="Rename unit number"
                         >
                           <lucide-icon icon-left [name]="iconPencil" size="14" />
                           Rename
@@ -258,10 +228,10 @@ export interface PropertyUnitLabelsDialogData {
                           [disabled]="mutating() || s.assignedToUnitId != null"
                           [attr.title]="
                             s.assignedToUnitId != null
-                              ? 'Remove or reassign the unit before deleting this label.'
-                              : 'Delete this label'
+                              ? 'A unit already uses this number — remove or reassign that unit first.'
+                              : 'Delete this number'
                           "
-                          aria-label="Delete label"
+                          aria-label="Delete unit number"
                         >
                           <lucide-icon icon-left [name]="iconTrash" size="14" />
                           Delete
@@ -291,26 +261,23 @@ export interface PropertyUnitLabelsDialogData {
       .add-panel {
         display: flex;
         flex-direction: column;
-        gap: 0.75rem;
+        gap: 0.65rem;
         margin-bottom: 1rem;
         padding: 0.85rem 1rem;
         background: var(--surface-alt);
         border: 1px solid var(--line);
         border-radius: var(--radius);
       }
-      .add-row {
+      .add-actions {
         display: flex;
         flex-wrap: wrap;
         gap: 0.75rem;
-        align-items: flex-end;
+        align-items: center;
+        justify-content: space-between;
       }
-      .add-row ui-form-field {
-        flex: 1 1 220px;
-        min-width: 0;
-      }
-      .bulk-actions {
-        display: flex;
-        justify-content: flex-end;
+      .add-preview {
+        font-size: 0.82rem;
+        color: var(--text-subtle);
       }
       .table-wrap {
         overflow-x: auto;
@@ -348,14 +315,6 @@ export interface PropertyUnitLabelsDialogData {
       .narrow {
         width: 1%;
         white-space: nowrap;
-      }
-      .num-input {
-        width: 4.5rem;
-        padding: 0.35rem 0.45rem;
-        border: 1px solid var(--line-strong);
-        border-radius: var(--radius);
-        background: var(--surface);
-        color: var(--text);
       }
       .label-text {
         font-weight: 500;
@@ -428,21 +387,14 @@ export class PropertyUnitLabelsDialogComponent implements OnInit {
 
   readonly canEdit = computed(() => this.auth.canAccess(['units:write']));
 
-  readonly addSingleControl = this.fb.control('', [
-    Validators.required,
-    Validators.minLength(1),
-    Validators.maxLength(50),
-  ]);
+  readonly addControl = this.fb.control('');
 
-  readonly bulkControl = this.fb.control('');
+  private readonly addText = toSignal(
+    this.addControl.valueChanges.pipe(startWith(this.addControl.value)),
+    { initialValue: '' },
+  );
 
-  readonly bulkLines = computed(() => {
-    const raw = this.bulkControl.value ?? '';
-    return raw
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0 && l.length <= 50);
-  });
+  readonly parsedLabels = computed(() => parseUnitLabels(this.addText()));
 
   constructor(
     @Inject(UI_DIALOG_REF)
@@ -452,14 +404,6 @@ export class PropertyUnitLabelsDialogComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
-  }
-
-  addFieldError(): string | null {
-    const c = this.addSingleControl;
-    if (!c.touched || c.valid) return null;
-    if (c.errors?.['required']) return 'Enter a label.';
-    if (c.errors?.['maxlength']) return 'At most 50 characters.';
-    return null;
   }
 
   load(onComplete?: () => void): void {
@@ -482,59 +426,29 @@ export class PropertyUnitLabelsDialogComponent implements OnInit {
     this.dialogRef.close();
   }
 
-  submitSingleAdd(): void {
+  addUnitNumbers(): void {
     if (!this.canEdit()) return;
-    const label = this.addSingleControl.value?.trim() ?? '';
-    if (!label.length) {
-      this.addSingleControl.markAsTouched();
-      return;
-    }
-    this.mutating.set(true);
-    this.slotsApi.create(this.data.property.id, { label }).subscribe({
-      next: () => {
-        this.addSingleControl.reset('');
-        this.toast.success('Label added', `"${label}" is available for units.`);
-        this.load(() => this.mutating.set(false));
-      },
-      error: () => this.mutating.set(false),
-    });
-  }
-
-  bulkAdd(): void {
-    if (!this.canEdit()) return;
-    const labels = this.bulkLines();
+    const labels = this.parsedLabels();
     if (!labels.length) {
-      this.toast.warning('Bulk add', 'Paste at least one non-empty line.');
+      this.toast.warning('Add unit numbers', 'Enter at least one name.');
       return;
     }
     this.mutating.set(true);
     this.slotsApi.bulk(this.data.property.id, { labels }).subscribe({
       next: (res) => {
-        this.bulkControl.setValue('');
-        this.toast.success(
-          'Bulk labels',
-          res.created
-            ? `Created ${res.created} new label(s). Duplicates were skipped.`
-            : 'No new labels — they may already exist.',
-        );
+        this.addControl.setValue('');
+        if (res.created) {
+          this.toast.success(
+            'Unit numbers added',
+            `Added ${res.created} new number${res.created === 1 ? '' : 's'}. Existing names were skipped.`,
+          );
+        } else {
+          this.toast.info(
+            'Nothing new to add',
+            'Those numbers are already on this property.',
+          );
+        }
         this.load(() => this.mutating.set(false));
-      },
-      error: () => this.mutating.set(false),
-    });
-  }
-
-  onSortChange(s: PropertyUnitSlotDto, ev: Event): void {
-    if (!this.canEdit()) return;
-    const v = Number((ev.target as HTMLInputElement).value);
-    if (!Number.isFinite(v) || v === Number(s.sortOrder)) return;
-    this.mutating.set(true);
-    this.slotsApi.update(this.data.property.id, s.id, { sortOrder: v }).subscribe({
-      next: () => {
-        this.slots.update((rows) =>
-          rows.map((r) => (r.id === s.id ? { ...r, sortOrder: v } : r)),
-        );
-        this.toast.success('Order updated', 'Display order saved.');
-        this.mutating.set(false);
       },
       error: () => this.mutating.set(false),
     });
@@ -581,7 +495,7 @@ export class PropertyUnitLabelsDialogComponent implements OnInit {
     this.mutating.set(true);
     this.slotsApi.update(this.data.property.id, s.id, { label }).subscribe({
       next: () => {
-        this.toast.success('Label updated', `"${label}"`);
+        this.toast.success('Unit number updated', `"${label}"`);
         this.cancelEdit();
         this.load(() => this.mutating.set(false));
       },
@@ -592,7 +506,7 @@ export class PropertyUnitLabelsDialogComponent implements OnInit {
   async removeSlot(s: PropertyUnitSlotDto): Promise<void> {
     if (s.assignedToUnitId != null) return;
     const ok = await openUiConfirm(this.dialogHost, {
-      title: 'Delete label',
+      title: 'Delete unit number',
       message: `Remove "${s.label}" from this property? This cannot be undone.`,
       confirmText: 'Delete',
       tone: 'danger',
@@ -601,7 +515,7 @@ export class PropertyUnitLabelsDialogComponent implements OnInit {
     this.mutating.set(true);
     this.slotsApi.remove(this.data.property.id, s.id).subscribe({
       next: () => {
-        this.toast.success('Label removed', s.label);
+        this.toast.success('Unit number removed', s.label);
         this.load(() => this.mutating.set(false));
       },
       error: () => this.mutating.set(false),

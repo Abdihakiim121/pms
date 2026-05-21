@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -41,7 +40,6 @@ import { UserFormDialogComponent } from './user-form-dialog.component';
   selector: 'app-users-page',
   standalone: true,
   imports: [
-    CommonModule,
     ReactiveFormsModule,
     LucideAngularModule,
     UiPageHeaderComponent,
@@ -155,13 +153,14 @@ export class UsersPageComponent implements OnInit {
     });
   }
 
-  roleTone(role: string): 'brand' | 'info' | 'neutral' {
+  roleTone(role: string | null | undefined): 'brand' | 'info' | 'neutral' {
     if (role === 'super_admin') return 'brand';
     if (role === 'branch_admin') return 'info';
     return 'neutral';
   }
 
-  formatRole(role: string): string {
+  formatRole(role: string | null | undefined): string {
+    if (!role) return 'Unknown';
     return role
       .split('_')
       .map((s) => s.charAt(0).toUpperCase() + s.slice(1))

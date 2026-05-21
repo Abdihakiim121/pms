@@ -13,12 +13,13 @@ import type { Express } from 'express';
 import { Tenant } from './entities/tenant.entity';
 import { TenantDocument } from './entities/tenant-document.entity';
 import { TenantDocumentType } from './entities/tenant-document-type.entity';
+import { Lease } from '../leases/entities/lease.entity';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
 import { ListTenantsQueryDto } from './dto/list-tenants-query.dto';
 import { JwtUserPayload } from '../../common/interfaces/jwt-user.interface';
 import { resolveEffectiveBranchScope } from '../../common/helpers/branch-scope-user.helper';
-import { Role } from '../../common/enums';
+import { LeaseStatus, Role } from '../../common/enums';
 import { SettingsService } from '../settings/settings.service';
 
 @Injectable()
@@ -30,6 +31,8 @@ export class TenantsService {
     private readonly tenantDocRepo: Repository<TenantDocument>,
     @InjectRepository(TenantDocumentType)
     private readonly docTypeRepo: Repository<TenantDocumentType>,
+    @InjectRepository(Lease)
+    private readonly leaseRepo: Repository<Lease>,
     private readonly settings: SettingsService,
   ) {}
 
@@ -101,7 +104,14 @@ export class TenantsService {
 
   async update(user: JwtUserPayload, id: number, dto: UpdateTenantDto) {
     const tenant = await this.findOnePlain(id);
-    this.assertBranchAssignable(user, dto.branchId ?? tenant.branchId);
+    // Always validate against the existing branch to prevent cross-branch hijacking.
+    // Only SUPER_ADMIN may reassign a tenant to a different branch.
+    this.assertBranchAssignable(user, tenant.branchId);
+    if (dto.branchId !== undefined && dto.branchId !== tenant.branchId) {
+      if (user.role !== Role.SUPER_ADMIN) {
+        throw new ForbiddenException('Cannot reassign tenant to another branch');
+      }
+    }
     Object.assign(tenant, dto);
     return this.tenantRepo.save(tenant);
   }
@@ -109,6 +119,16 @@ export class TenantsService {
   async remove(user: JwtUserPayload, id: number) {
     const tenant = await this.findOnePlain(id);
     this.assertBranchAssignable(user, tenant.branchId);
+
+    const hasActiveLease = await this.leaseRepo.exist({
+      where: { tenantId: id, status: LeaseStatus.ACTIVE },
+    });
+    if (hasActiveLease) {
+      throw new BadRequestException(
+        'Cannot delete tenant: terminate all active leases first',
+      );
+    }
+
     await this.tenantRepo.softRemove(tenant);
     return { id };
   }
