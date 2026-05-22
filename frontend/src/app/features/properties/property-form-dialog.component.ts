@@ -12,6 +12,7 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import { switchMap, of, type Observable } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { UiButtonComponent } from '../../ui/button/ui-button.component';
@@ -28,6 +29,9 @@ import {
   BranchesApiService,
   type BranchDto,
 } from '../branches/branches-api.service';
+import { parseUnitLabels } from '../units/parse-unit-labels';
+import { PropertyUnitSlotsApiService } from '../units/property-unit-slots-api.service';
+import { UnitLabelsInputComponent } from '../units/unit-labels-input.component';
 import {
   PROPERTY_STATUSES,
   PROPERTY_TYPES,
@@ -53,6 +57,7 @@ export interface PropertyFormDialogData {
     UiButtonComponent,
     UiFormFieldComponent,
     UiSpinnerComponent,
+    UnitLabelsInputComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -60,8 +65,8 @@ export interface PropertyFormDialogData {
       [title]="isEdit() ? 'Edit property' : 'Create new property'"
       [subtitle]="
         isEdit()
-          ? 'Update property details. Units and leases stay attached.'
-          : 'Properties are owned by a branch and host one or more units.'
+          ? 'Update property details. Add more unit labels below — existing units and leases stay attached.'
+          : 'Set up the building, then list every rentable unit (A1, A2, B1…) in one place.'
       "
       (dismiss)="cancel()"
     >
@@ -186,6 +191,21 @@ export interface PropertyFormDialogData {
               placeholder="Notable amenities, parking, neighborhood, etc."
             ></textarea>
           </ui-form-field>
+
+          @if (canManageUnits()) {
+            <div class="col-2 units-section">
+              <app-unit-labels-input
+                formControlName="unitLabels"
+                [label]="isEdit() ? 'Add more units' : 'Units'"
+                [required]="!isEdit()"
+                [hint]="unitLabelsHint()"
+                placeholder="A1&#10;A2&#10;B1&#10;B2"
+              />
+              @if (fieldError('unitLabels')) {
+                <p class="field-error" role="alert">{{ fieldError('unitLabels') }}</p>
+              }
+            </div>
+          }
         </div>
       </form>
 
@@ -230,6 +250,15 @@ export interface PropertyFormDialogData {
         resize: vertical;
         min-height: 72px;
       }
+      .units-section {
+        padding-top: 0.25rem;
+        border-top: 1px solid var(--line);
+      }
+      .field-error {
+        margin: 0.35rem 0 0;
+        font-size: 0.75rem;
+        color: #b91c1c;
+      }
       @media (max-width: 540px) {
         .grid {
           grid-template-columns: 1fr;
@@ -244,6 +273,7 @@ export interface PropertyFormDialogData {
 export class PropertyFormDialogComponent implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly api = inject(PropertiesApiService);
+  private readonly slotsApi = inject(PropertyUnitSlotsApiService);
   private readonly branchesApi = inject(BranchesApiService);
   private readonly auth = inject(AuthService);
 
@@ -255,6 +285,13 @@ export class PropertyFormDialogComponent implements OnInit {
 
   readonly isEdit = computed(() => this.data.property != null);
   readonly canPickBranch = computed(() => this.auth.isSuperAdmin());
+  readonly canManageUnits = computed(() => this.auth.canAccess(['units:write']));
+
+  readonly unitLabelsHint = computed(() =>
+    this.isEdit()
+      ? 'Optional. New labels are added to this property; duplicates are skipped automatically.'
+      : 'Required. Enter one unit (A1) or many at once — one per line, comma-separated, or use A1-A4 ranges.',
+  );
 
   readonly form = this.fb.group({
     branchId: this.fb.control<number | null>(null, [Validators.required]),
@@ -281,6 +318,7 @@ export class PropertyFormDialogComponent implements OnInit {
     type: this.fb.control<PropertyType>('APARTMENT', [Validators.required]),
     status: this.fb.control<PropertyStatus>('ACTIVE', [Validators.required]),
     description: this.fb.control(''),
+    unitLabels: this.fb.control(''),
   });
 
   /**
@@ -342,6 +380,12 @@ export class PropertyFormDialogComponent implements OnInit {
   }
 
   submit(): void {
+    const unitLabels = parseUnitLabels(this.form.controls.unitLabels.value);
+    if (!this.isEdit() && this.canManageUnits() && unitLabels.length === 0) {
+      this.form.controls.unitLabels.setErrors({ required: true });
+      this.form.controls.unitLabels.markAsTouched();
+    }
+
     if (this.form.invalid || !this.hasResolvedBranch()) {
       this.form.markAllAsTouched();
       return;
@@ -365,10 +409,11 @@ export class PropertyFormDialogComponent implements OnInit {
       if (this.canPickBranch()) {
         payload.branchId = branchId;
       }
-      this.api.update(this.data.property.id, payload).subscribe({
-        next: (p) => this.dialogRef.close(p),
-        error: () => this.saving.set(false),
-      });
+      this.savePropertyWithUnits(
+        this.api.update(this.data.property.id, payload),
+        this.data.property.id,
+        unitLabels,
+      );
     } else {
       const payload: CreatePropertyPayload = {
         branchId,
@@ -380,11 +425,35 @@ export class PropertyFormDialogComponent implements OnInit {
         status: raw.status,
         description: raw.description?.trim() || undefined,
       };
-      this.api.create(payload).subscribe({
+      this.savePropertyWithUnits(
+        this.api.create(payload),
+        null,
+        unitLabels,
+      );
+    }
+  }
+
+  private savePropertyWithUnits(
+    propertyRequest$: Observable<PropertyDto>,
+    existingPropertyId: number | null,
+    unitLabels: string[],
+  ): void {
+    propertyRequest$
+      .pipe(
+        switchMap((property) => {
+          const propertyId = existingPropertyId ?? property.id;
+          if (!this.canManageUnits() || unitLabels.length === 0) {
+            return of(property);
+          }
+          return this.slotsApi.bulk(propertyId, { labels: unitLabels }).pipe(
+            switchMap(() => of(property)),
+          );
+        }),
+      )
+      .subscribe({
         next: (p) => this.dialogRef.close(p),
         error: () => this.saving.set(false),
       });
-    }
   }
 
   cancel(): void {

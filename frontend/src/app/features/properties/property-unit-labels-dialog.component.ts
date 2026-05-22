@@ -30,6 +30,7 @@ import { UiToastService } from '../../ui/toast/ui-toast.service';
 
 import type { PropertyDto } from './properties-api.service';
 import { parseUnitLabels } from '../units/parse-unit-labels';
+import { UnitLabelsInputComponent } from '../units/unit-labels-input.component';
 import {
   PropertyUnitSlotsApiService,
   type PropertyUnitSlotDto,
@@ -47,19 +48,19 @@ export interface PropertyUnitLabelsDialogData {
     LucideAngularModule,
     UiDialogComponent,
     UiButtonComponent,
-    UiFormFieldComponent,
     UiSpinnerComponent,
     UiBadgeComponent,
     UiEmptyComponent,
+    UnitLabelsInputComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ui-dialog
-      [title]="'Unit numbers · ' + data.property.name"
+      [title]="'Units · ' + data.property.name"
       [subtitle]="
         canEdit()
-          ? 'List the unit numbers for this building (e.g. 101, A2, Penthouse). When you add a unit, you pick from this list.'
-          : 'Unit numbers configured for this property.'
+          ? 'Every property has named units (A1, A2, B1…). Add one or many in the field below, then create rentable units from the Units page.'
+          : 'Units configured for this property.'
       "
       (dismiss)="close()"
     >
@@ -78,23 +79,18 @@ export interface PropertyUnitLabelsDialogData {
 
       @if (canEdit()) {
         <div class="add-panel">
-          <ui-form-field
-            label="Add unit numbers"
-            hint="One per line, or separate with commas. Names you already added are skipped."
-          >
-            <textarea
-              rows="4"
-              [formControl]="addControl"
-              placeholder="101&#10;102&#10;201, 202"
-              [disabled]="mutating()"
-            ></textarea>
-          </ui-form-field>
+          <app-unit-labels-input
+            [formControl]="addControl"
+            label="Add units"
+            hint="One unit per line, comma-separated, or ranges like A1-A4. Names already on this property are skipped."
+            placeholder="A1&#10;A2&#10;B1&#10;B2"
+          />
           <div class="add-actions">
             <span class="add-preview">
               @if (parsedLabels().length) {
                 {{ parsedLabels().length }} to add
               } @else {
-                Type names above
+                Enter unit names above
               }
             </span>
             <button
@@ -107,7 +103,7 @@ export interface PropertyUnitLabelsDialogData {
               @if (mutating()) {
                 <ui-spinner [size]="16" />
               }
-              Add
+              Add units
             </button>
           </div>
         </div>
@@ -117,7 +113,7 @@ export interface PropertyUnitLabelsDialogData {
         <table>
           <thead>
             <tr>
-              <th>Unit number</th>
+              <th>Unit</th>
               <th class="narrow">Visible</th>
               <th>Status</th>
               @if (canEdit()) {
@@ -140,11 +136,11 @@ export interface PropertyUnitLabelsDialogData {
                 <td [attr.colspan]="canEdit() ? 4 : 3">
                   <ui-empty
                     [icon]="iconTags"
-                    title="No unit numbers yet"
+                    title="No units yet"
                     [description]="
                       canEdit()
-                        ? 'Add numbers in the box above — for example 101, 102, 201 on separate lines.'
-                        : 'No unit numbers have been set up for this property.'
+                        ? 'Add units in the field above — for example A1, A2, B1 on separate lines.'
+                        : 'No units have been set up for this property.'
                     "
                   />
                 </td>
@@ -352,18 +348,6 @@ export interface PropertyUnitLabelsDialogData {
         padding: 1rem;
         color: var(--text-subtle);
       }
-      textarea {
-        width: 100%;
-        min-height: 88px;
-        padding: 0.5rem 0.65rem;
-        border: 1px solid var(--line-strong);
-        border-radius: var(--radius);
-        background: var(--surface);
-        color: var(--text);
-        font-family: inherit;
-        font-size: 0.88rem;
-        resize: vertical;
-      }
     `,
   ],
 })
@@ -430,27 +414,32 @@ export class PropertyUnitLabelsDialogComponent implements OnInit {
     if (!this.canEdit()) return;
     const labels = this.parsedLabels();
     if (!labels.length) {
-      this.toast.warning('Add unit numbers', 'Enter at least one name.');
+      this.toast.warning('Add units', 'Enter at least one unit name.');
       return;
     }
     this.mutating.set(true);
+    this.addControl.disable();
     this.slotsApi.bulk(this.data.property.id, { labels }).subscribe({
       next: (res) => {
         this.addControl.setValue('');
+        this.addControl.enable();
         if (res.created) {
           this.toast.success(
-            'Unit numbers added',
-            `Added ${res.created} new number${res.created === 1 ? '' : 's'}. Existing names were skipped.`,
+            'Units added',
+            `Added ${res.created} new unit${res.created === 1 ? '' : 's'}. Existing names were skipped.`,
           );
         } else {
           this.toast.info(
             'Nothing new to add',
-            'Those numbers are already on this property.',
+            'Those units are already on this property.',
           );
         }
         this.load(() => this.mutating.set(false));
       },
-      error: () => this.mutating.set(false),
+      error: () => {
+        this.addControl.enable();
+        this.mutating.set(false);
+      },
     });
   }
 
@@ -495,7 +484,7 @@ export class PropertyUnitLabelsDialogComponent implements OnInit {
     this.mutating.set(true);
     this.slotsApi.update(this.data.property.id, s.id, { label }).subscribe({
       next: () => {
-        this.toast.success('Unit number updated', `"${label}"`);
+        this.toast.success('Unit updated', `"${label}"`);
         this.cancelEdit();
         this.load(() => this.mutating.set(false));
       },
@@ -506,7 +495,7 @@ export class PropertyUnitLabelsDialogComponent implements OnInit {
   async removeSlot(s: PropertyUnitSlotDto): Promise<void> {
     if (s.assignedToUnitId != null) return;
     const ok = await openUiConfirm(this.dialogHost, {
-      title: 'Delete unit number',
+      title: 'Delete unit',
       message: `Remove "${s.label}" from this property? This cannot be undone.`,
       confirmText: 'Delete',
       tone: 'danger',
@@ -515,7 +504,7 @@ export class PropertyUnitLabelsDialogComponent implements OnInit {
     this.mutating.set(true);
     this.slotsApi.remove(this.data.property.id, s.id).subscribe({
       next: () => {
-        this.toast.success('Unit number removed', s.label);
+        this.toast.success('Unit removed', s.label);
         this.load(() => this.mutating.set(false));
       },
       error: () => this.mutating.set(false),

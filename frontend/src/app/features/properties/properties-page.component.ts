@@ -186,7 +186,10 @@ export class PropertiesPageComponent implements OnInit {
     });
     ref.afterClosed$.subscribe((p) => {
       if (p) {
-        this.toast.success('Property created', `${p.name} has been added.`);
+        this.toast.success(
+          'Property created',
+          `${p.name} has been added. Set up rent amounts on the Units page when ready.`,
+        );
         this.load(true);
       }
     });

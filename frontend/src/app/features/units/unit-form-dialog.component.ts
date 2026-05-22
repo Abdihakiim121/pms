@@ -112,7 +112,7 @@ export interface UnitFormDialogData {
           </ui-form-field>
 
           <ui-form-field
-            label="Unit number"
+            label="Unit"
             [required]="true"
             [error]="fieldError('unitNumber')"
             [hint]="unitNumberHint()"
@@ -121,7 +121,7 @@ export interface UnitFormDialogData {
               type="text"
               formControlName="unitNumber"
               list="unit-number-suggestions"
-              placeholder="e.g. 101, A-2, B3"
+              placeholder="e.g. A1, A2, B1"
               autocomplete="off"
               maxlength="50"
             />
@@ -280,8 +280,10 @@ export class UnitFormDialogComponent implements OnInit, OnDestroy {
 
   readonly unitNumberHint = computed(() => {
     const count = this.selectableSlots().length;
-    if (count === 0) return 'Type any number (e.g. 101, A-2) — it will be registered automatically.';
-    return `${count} existing number${count === 1 ? '' : 's'} — pick one or type a new one.`;
+    if (count === 0) {
+      return 'No units on this property yet — add them from Properties (Units action) or type a name here to create one.';
+    }
+    return `${count} unit${count === 1 ? '' : 's'} available — pick from suggestions or type a new name.`;
   });
 
   readonly form = this.fb.group({
