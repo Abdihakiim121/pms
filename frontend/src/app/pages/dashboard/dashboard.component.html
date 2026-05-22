@@ -1,51 +1,55 @@
 <ui-page-header
   eyebrow="Overview"
   [title]="'Welcome back, ' + firstName()"
-  subtitle="Here's a quick snapshot of your portfolio. KPIs will become live once the corresponding modules are wired."
+  subtitle="A live snapshot of your portfolio."
 />
 
 <div class="kpis">
   <article class="kpi">
     <div class="head">
-      <div class="icon brand"><lucide-icon [name]="iconBranches" size="18" /></div>
-      <ui-badge tone="success">
-        <lucide-icon [name]="iconArrow" size="12" />
-        +0%
-      </ui-badge>
+      <div class="icon brand"><lucide-icon [name]="iconProperties" size="18" /></div>
+      <ui-badge tone="neutral">Total</ui-badge>
     </div>
-    <p class="label">Active branches</p>
-    <p class="value">—</p>
-    <p class="meta">Awaiting branches module</p>
+    <p class="label">Properties</p>
+    <p class="value">{{ loading() ? '…' : (totalProperties() ?? '—') }}</p>
+    <p class="meta">Across all branches</p>
   </article>
 
   <article class="kpi">
     <div class="head">
       <div class="icon info"><lucide-icon [name]="iconTenants" size="18" /></div>
-      <ui-badge tone="info">Live soon</ui-badge>
+      <ui-badge tone="info">All time</ui-badge>
     </div>
-    <p class="label">Active tenants</p>
-    <p class="value">—</p>
-    <p class="meta">Awaiting tenants module</p>
+    <p class="label">Tenants</p>
+    <p class="value">{{ loading() ? '…' : (totalTenants() ?? '—') }}</p>
+    <p class="meta">Registered in the system</p>
   </article>
 
   <article class="kpi">
     <div class="head">
-      <div class="icon success"><lucide-icon [name]="iconPayments" size="18" /></div>
-      <ui-badge tone="neutral">This month</ui-badge>
+      <div class="icon success"><lucide-icon [name]="iconLeases" size="18" /></div>
+      <ui-badge tone="success">Active</ui-badge>
     </div>
-    <p class="label">Payments collected</p>
-    <p class="value">—</p>
-    <p class="meta">Awaiting payments module</p>
+    <p class="label">Active leases</p>
+    <p class="value">{{ loading() ? '…' : (activeLeases() ?? '—') }}</p>
+    <p class="meta">Currently running</p>
   </article>
 
   <article class="kpi">
     <div class="head">
-      <div class="icon warning"><lucide-icon [name]="iconMaintenance" size="18" /></div>
-      <ui-badge tone="warning">Open</ui-badge>
+      <div class="icon warning"><lucide-icon [name]="iconOverdue" size="18" /></div>
+      @if (!loading() && (overdueCount() ?? 0) > 0) {
+        <ui-badge tone="danger">
+          <lucide-icon [name]="iconAlert" size="12" />
+          Overdue
+        </ui-badge>
+      } @else {
+        <ui-badge tone="success">Clear</ui-badge>
+      }
     </div>
-    <p class="label">Open maintenance</p>
-    <p class="value">—</p>
-    <p class="meta">Awaiting maintenance module</p>
+    <p class="label">Overdue payments</p>
+    <p class="value">{{ loading() ? '…' : (overdueCount() ?? '—') }}</p>
+    <p class="meta">Require collection</p>
   </article>
 </div>
 

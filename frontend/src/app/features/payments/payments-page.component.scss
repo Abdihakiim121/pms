@@ -1,0 +1,67 @@
+:host { display: block; }
+
+.tabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 1rem;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 0.5rem 1rem;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--text-subtle);
+  cursor: pointer;
+  margin-bottom: -1px;
+  transition: color 120ms, border-color 120ms;
+
+  &:hover { color: var(--text); }
+  &.active {
+    color: var(--brand-600);
+    border-bottom-color: var(--brand-600);
+    font-weight: 500;
+  }
+}
+
+.tab-icon { flex-shrink: 0; }
+
+.toolbar { margin-bottom: 1rem; }
+
+.input.month {
+  padding: 0.4rem 0.6rem;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  outline: none;
+  &:focus { border-color: var(--brand-500); }
+}
+
+.table-card { overflow: hidden; }
+
+.table-wrap th.num,
+.table-wrap td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.balance-due { color: #dc2626; font-weight: 500; }
+
+.actions-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.mono { font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+.primary { font-weight: 500; }

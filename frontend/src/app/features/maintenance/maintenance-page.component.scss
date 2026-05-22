@@ -1,0 +1,15 @@
+:host { display: block; }
+
+.toolbar { margin-bottom: 1rem; }
+.table-card { overflow: hidden; }
+
+.table-wrap th.num,
+.table-wrap td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cell-stack { display: flex; flex-direction: column; gap: 2px; }
+.primary { font-weight: 500; }
+.sub { font-size: 0.8rem; }
+.mono { font-size: 0.85rem; font-variant-numeric: tabular-nums; }

@@ -1,0 +1,66 @@
+<ui-page-header
+  eyebrow="Analytics"
+  title="Reports"
+  subtitle="Portfolio snapshot — live figures pulled from your data."
+>
+  <button
+    ui-button
+    variant="secondary"
+    type="button"
+    (click)="loadStats()"
+    [disabled]="loading()"
+  >
+    <lucide-icon icon-left [name]="iconReload" size="16" />
+    Refresh
+  </button>
+</ui-page-header>
+
+<div class="sections">
+  <section>
+    <h2 class="section-title">Portfolio</h2>
+    <div class="stat-grid">
+      <div class="stat-card">
+        <p class="stat-label">Properties</p>
+        <p class="stat-value">{{ loading() ? '…' : fmt(totalProperties()) }}</p>
+      </div>
+      <div class="stat-card">
+        <p class="stat-label">Total units</p>
+        <p class="stat-value">{{ loading() ? '…' : fmt(totalUnits()) }}</p>
+      </div>
+      <div class="stat-card">
+        <p class="stat-label">Registered tenants</p>
+        <p class="stat-value">{{ loading() ? '…' : fmt(totalTenants()) }}</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="section-title">Leases</h2>
+    <div class="stat-grid">
+      <div class="stat-card highlight-success">
+        <p class="stat-label">Active leases</p>
+        <p class="stat-value">{{ loading() ? '…' : fmt(activeLeases()) }}</p>
+      </div>
+      <div class="stat-card">
+        <p class="stat-label">Expired / terminated</p>
+        <p class="stat-value">{{ loading() ? '…' : fmt(expiredLeases()) }}</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="section-title">Payments — {{ currentMonthLabel }}</h2>
+    <div class="stat-grid">
+      <div class="stat-card highlight-brand">
+        <p class="stat-label">Collected this month</p>
+        <p class="stat-value">{{ loading() ? '…' : fmtMoney(collectedThisMonth()) }}</p>
+        <p class="stat-meta">From PAID schedules</p>
+      </div>
+      <div class="stat-card" [class.highlight-danger]="(overdueCount() ?? 0) > 0">
+        <p class="stat-label">Overdue schedules</p>
+        <p class="stat-value">{{ loading() ? '…' : fmt(overdueCount()) }}</p>
+        <p class="stat-meta">Require collection</p>
+      </div>
+    </div>
+  </section>
+</div>

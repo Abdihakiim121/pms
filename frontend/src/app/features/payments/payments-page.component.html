@@ -1,0 +1,180 @@
+<ui-page-header
+  eyebrow="Operations"
+  title="Payments"
+  subtitle="Track payment schedules, record collections, and download PDF receipts."
+>
+  <button
+    ui-button
+    variant="secondary"
+    type="button"
+    (click)="load()"
+    [disabled]="loading()"
+    aria-label="Refresh"
+  >
+    <lucide-icon icon-left [name]="iconReload" size="16" />
+    Refresh
+  </button>
+</ui-page-header>
+
+<div class="tabs">
+  <button
+    class="tab"
+    [class.active]="activeTab() === 'all'"
+    (click)="setTab('all')"
+    type="button"
+  >
+    All schedules
+  </button>
+  <button
+    class="tab"
+    [class.active]="activeTab() === 'overdue'"
+    (click)="setTab('overdue')"
+    type="button"
+  >
+    <lucide-icon [name]="iconAlert" size="14" class="tab-icon" />
+    Overdue
+  </button>
+</div>
+
+<ui-toolbar class="toolbar">
+  <ng-container toolbar-left>
+    @if (canPickBranch()) {
+      <select
+        class="select"
+        (change)="onBranchFilterChange($any($event.target).value)"
+        aria-label="Filter by branch"
+      >
+        <option value="all">All branches</option>
+        @for (b of branches(); track b.id) {
+          <option [value]="b.id">{{ b.name }}</option>
+        }
+      </select>
+    }
+
+    @if (activeTab() === 'all') {
+      <select
+        class="select"
+        [formControl]="statusFilter"
+        (change)="onFilterChange()"
+        aria-label="Filter by status"
+      >
+        @for (s of statusOptions; track s.value) {
+          <option [value]="s.value">{{ s.label }}</option>
+        }
+      </select>
+
+      <input
+        class="input month"
+        type="month"
+        [formControl]="monthFilter"
+        (change)="onFilterChange()"
+        aria-label="Filter by month"
+      />
+    }
+  </ng-container>
+  <ng-container toolbar-right>
+    <span class="muted">{{ total() }} result{{ total() === 1 ? '' : 's' }}</span>
+  </ng-container>
+</ui-toolbar>
+
+<ui-card class="table-card" [flush]="true">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Tenant</th>
+          <th>Unit</th>
+          <th>Due date</th>
+          <th class="num">Amount due</th>
+          <th class="num">Paid</th>
+          <th class="num">Balance</th>
+          <th>Status</th>
+          <th class="actions-col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          @for (n of [1, 2, 3, 4, 5]; track n) {
+            <tr class="skeleton-row">
+              <td><ui-skeleton width="55%" height="14px" /></td>
+              <td><ui-skeleton width="50%" height="14px" /></td>
+              <td><ui-skeleton width="40%" height="14px" /></td>
+              <td><ui-skeleton width="35%" height="14px" /></td>
+              <td><ui-skeleton width="35%" height="14px" /></td>
+              <td><ui-skeleton width="35%" height="14px" /></td>
+              <td><ui-skeleton width="30%" height="14px" /></td>
+              <td><ui-skeleton width="40%" height="14px" /></td>
+            </tr>
+          }
+        } @else {
+          @for (row of rows(); track row.id) {
+            <tr>
+              <td class="primary">{{ tenantName(row) }}</td>
+              <td class="muted">{{ unitLabel(row) }}</td>
+              <td class="mono">{{ row.dueDate }}</td>
+              <td class="num">{{ fmt(row.amountDue) }}</td>
+              <td class="num">{{ fmt(row.amountPaid) }}</td>
+              <td class="num" [class.balance-due]="balance(row) > 0">
+                {{ fmt(balance(row)) }}
+              </td>
+              <td>
+                <ui-badge [tone]="statusTone(row.status)">
+                  {{ statusLabel(row.status) }}
+                </ui-badge>
+              </td>
+              <td class="actions-col actions-row">
+                @if (canRecordPayment(row)) {
+                  <button
+                    ui-button
+                    variant="ghost"
+                    size="sm"
+                    type="button"
+                    (click)="openRecordPayment(row)"
+                  >
+                    Record
+                  </button>
+                }
+                @if (canDownload(row)) {
+                  <button
+                    ui-button
+                    variant="ghost"
+                    size="sm"
+                    type="button"
+                    [disabled]="downloading() === row.id"
+                    (click)="downloadReceipt(row)"
+                    aria-label="Download receipt"
+                  >
+                    <lucide-icon [name]="iconDownload" size="14" />
+                  </button>
+                }
+                @if (!canRecordPayment(row) && !canDownload(row)) {
+                  <span class="muted">—</span>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr class="empty-row">
+              <td colspan="8">
+                <ui-empty
+                  [icon]="iconWallet"
+                  title="No payment schedules"
+                  description="Schedules are auto-generated when a lease is created."
+                />
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</ui-card>
+
+@if (!loading() && activeTab() === 'all' && total() > pageSize()) {
+  <ui-pagination
+    [page]="pageIndex()"
+    [pageSize]="pageSize()"
+    [total]="total()"
+    [disabled]="loading()"
+    (pageChange)="onPageChange($event)"
+  />
+}

@@ -92,10 +92,42 @@ export const routes: Routes = [
           ),
         data: { title: 'Leases' },
       },
-      stubPage('payments', 'Payments', ['payments:read']),
-      stubPage('maintenance', 'Maintenance', ['maintenance:read']),
-      stubPage('reports', 'Reports', ['reports:read']),
-      stubPage('notifications', 'Notifications', ['notifications:read']),
+      {
+        path: 'payments',
+        canActivate: [permissionGuard(['payments:read'])],
+        loadComponent: () =>
+          import('./features/payments/payments-page.component').then(
+            (m) => m.PaymentsPageComponent,
+          ),
+        data: { title: 'Payments' },
+      },
+      {
+        path: 'maintenance',
+        canActivate: [permissionGuard(['maintenance:read'])],
+        loadComponent: () =>
+          import('./features/maintenance/maintenance-page.component').then(
+            (m) => m.MaintenancePageComponent,
+          ),
+        data: { title: 'Maintenance' },
+      },
+      {
+        path: 'reports',
+        canActivate: [permissionGuard(['reports:read'])],
+        loadComponent: () =>
+          import('./features/reports/reports-page.component').then(
+            (m) => m.ReportsPageComponent,
+          ),
+        data: { title: 'Reports' },
+      },
+      {
+        path: 'notifications',
+        canActivate: [permissionGuard(['notifications:read'])],
+        loadComponent: () =>
+          import('./features/notifications/notifications-page.component').then(
+            (m) => m.NotificationsPageComponent,
+          ),
+        data: { title: 'Notifications' },
+      },
       {
         path: 'management',
         canActivate: [permissionAnyGuard(['users:read', 'roles:manage'])],

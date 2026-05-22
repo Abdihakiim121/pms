@@ -1,0 +1,53 @@
+:host { display: block; }
+
+.sections { display: flex; flex-direction: column; gap: 2rem; }
+
+.section-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-subtle);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 0 0 0.75rem;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 1rem;
+}
+
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem 1.5rem;
+  box-shadow: var(--shadow-1);
+}
+
+.stat-label {
+  font-size: 0.8rem;
+  color: var(--text-subtle);
+  margin: 0 0 0.4rem;
+  font-weight: 500;
+}
+
+.stat-value {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+  line-height: 1.1;
+}
+
+.stat-meta {
+  font-size: 0.75rem;
+  color: var(--text-faint);
+  margin: 0.35rem 0 0;
+}
+
+.highlight-success { border-color: #16a34a33; background: #f0fdf4; }
+.highlight-brand { border-color: var(--brand-500); background: #eff6ff; }
+.highlight-danger { border-color: #dc262633; background: #fef2f2; }
+.highlight-danger .stat-value { color: #dc2626; }
