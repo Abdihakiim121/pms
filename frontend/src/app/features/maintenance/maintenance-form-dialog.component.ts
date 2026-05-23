@@ -104,7 +104,7 @@ export interface MaintenanceFormDialogData {
           Cancel
         </button>
         <button ui-button variant="primary" type="button" (click)="submit()" [disabled]="saving()">
-          @if (saving()) { <ui-spinner size="sm" /> }
+          @if (saving()) { <ui-spinner [size]="16" /> }
           {{ isEdit ? 'Save changes' : 'Create request' }}
         </button>
       </div>

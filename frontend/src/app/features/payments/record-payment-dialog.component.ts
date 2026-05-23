@@ -91,7 +91,7 @@ export interface RecordPaymentDialogData {
           Cancel
         </button>
         <button ui-button variant="primary" type="button" (click)="submit()" [disabled]="saving()">
-          @if (saving()) { <ui-spinner size="sm" /> }
+          @if (saving()) { <ui-spinner [size]="16" /> }
           Record payment
         </button>
       </div>
@@ -127,7 +127,7 @@ export class RecordPaymentDialogComponent {
     this.saving.set(true);
     this.api.recordPayment({
       scheduleId: this.schedule.id,
-      amount: v.amount,
+      amount: String(v.amount),
       method: v.method,
       reference: v.reference || null,
       notes: v.notes || null,

@@ -10,9 +10,7 @@ import { BarChart2, LucideAngularModule, RotateCw } from 'lucide-angular';
 import { forkJoin } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
-import { UiBadgeComponent } from '../../ui/badge/ui-badge.component';
 import { UiButtonComponent } from '../../ui/button/ui-button.component';
-import { UiCardComponent } from '../../ui/card/ui-card.component';
 import { UiPageHeaderComponent } from '../../ui/page-header/ui-page-header.component';
 import { PropertiesApiService } from '../properties/properties-api.service';
 import { TenantsApiService } from '../tenants/tenants-api.service';
@@ -27,8 +25,6 @@ import { UnitsApiService } from '../units/units-api.service';
     LucideAngularModule,
     UiPageHeaderComponent,
     UiButtonComponent,
-    UiCardComponent,
-    UiBadgeComponent,
   ],
   templateUrl: './reports-page.component.html',
   styleUrl: './reports-page.component.scss',
